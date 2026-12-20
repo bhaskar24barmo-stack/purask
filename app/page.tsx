@@ -1,5 +1,11 @@
-import { UniverseExperience } from "@/components/universe/UniverseExperience";
+import { Header } from "@/components/layout/Header";
+import { StorefrontSections } from "@/components/store/StorefrontSections";
 
 export default function HomePage() {
-  return <UniverseExperience />;
+  return (
+    <>
+      <Header />
+      <StorefrontSections />
+    </>
+  );
 }

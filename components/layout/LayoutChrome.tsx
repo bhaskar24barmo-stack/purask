@@ -8,15 +8,16 @@ import type { ReactNode } from "react";
 
 export function LayoutChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const isUniverse = pathname === "/";
+  const isHome = pathname === "/";
+  const isLiveFit = pathname === "/live-fit";
 
   return (
     <>
-      {!isUniverse && <Header />}
+      {!isHome && !isLiveFit && <Header />}
       <main id="main-content" className="flex-1">
         {children}
       </main>
-      {!isUniverse && <Footer />}
+      {!isHome && !isLiveFit && <Footer />}
       <CartDrawer />
     </>
   );

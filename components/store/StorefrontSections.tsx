@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Search, Sparkles } from "lucide-react";
+import { ArrowRight, Camera, Search, Sparkles } from "lucide-react";
 import { brand } from "@/config/brand.config";
 import { PRODUCT_CATEGORIES } from "@/lib/catalog";
 import { IMAGE_REGISTRY } from "@/lib/image-registry";
@@ -50,7 +50,7 @@ export function StorefrontSections() {
       )}
 
       {/* 1. HERO — BEYOND THE ORDINARY. */}
-      <section className="border-b border-industrial/20 py-16 sm:py-24">
+      <section className="border-b border-industrial/20 pb-16 pt-28 sm:pb-24 sm:pt-32">
         <Container>
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-7">
@@ -98,11 +98,18 @@ export function StorefrontSections() {
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
+                  href="/live-fit"
+                  className="inline-flex min-h-[46px] items-center gap-2 border border-burgundy bg-burgundy/25 px-6 text-xs font-bold uppercase tracking-[0.25em] text-bone hover:bg-burgundy"
+                >
+                  <Camera className="h-4 w-4" />
+                  <span>TRY ON LIVE</span>
+                </Link>
+                <Link
                   href="/studio"
                   className="inline-flex min-h-[46px] items-center gap-2 border border-chrome/50 px-6 text-xs font-semibold uppercase tracking-[0.25em] text-bone hover:border-bone"
                 >
                   <Sparkles className="h-4 w-4" />
-                  <span>CUSTOMIZE YOUR STYLE</span>
+                  <span>CUSTOMIZE</span>
                 </Link>
               </div>
             </div>

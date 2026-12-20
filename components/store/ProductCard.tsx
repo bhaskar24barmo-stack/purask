@@ -77,7 +77,7 @@ export function ProductCard({ product }: ProductCardProps) {
             className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 border border-chrome/50 bg-obsidian/90 px-2 text-[9px] font-semibold uppercase tracking-[0.2em] text-bone backdrop-blur-sm hover:border-bone"
           >
             <Eye className="h-3.5 w-3.5" />
-            <span>QUICK 3D</span>
+            <span>QUICK VIEW</span>
           </button>
           <button
             type="button"

@@ -1,4 +1,4 @@
-import type { UpperBodyLandmarks } from "./poseTrackingService";
+import type { BodyLandmarks } from "./poseTrackingService";
 
 export interface SmoothedFitTransform {
   x: number;
@@ -36,7 +36,7 @@ export function createInitialFitState(): SmoothedFitTransform {
  */
 export function computeSmoothedFit(
   prev: SmoothedFitTransform,
-  landmarks: UpperBodyLandmarks,
+  landmarks: BodyLandmarks,
   mirrored: boolean,
   sizeMultiplier: number
 ): SmoothedFitTransform {

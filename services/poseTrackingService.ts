@@ -1,82 +1,139 @@
-import { FilesetResolver, PoseLandmarker, type NormalizedLandmark } from "@mediapipe/tasks-vision";
+import {
+  FilesetResolver,
+  ImageSegmenter,
+  PoseLandmarker,
+  type NormalizedLandmark,
+} from "@mediapipe/tasks-vision";
 
-export interface UpperBodyLandmarks {
+export interface BodyLandmarks {
+  nose: NormalizedLandmark;
   leftShoulder: NormalizedLandmark;
   rightShoulder: NormalizedLandmark;
   leftElbow: NormalizedLandmark;
   rightElbow: NormalizedLandmark;
+  leftWrist: NormalizedLandmark;
+  rightWrist: NormalizedLandmark;
   leftHip: NormalizedLandmark;
   rightHip: NormalizedLandmark;
+  leftKnee: NormalizedLandmark;
+  rightKnee: NormalizedLandmark;
+  leftAnkle: NormalizedLandmark;
+  rightAnkle: NormalizedLandmark;
   confidence: number;
 }
 
 let landmarkerInstance: PoseLandmarker | null = null;
-let initPromise: Promise<PoseLandmarker> | null = null;
+let segmenterInstance: ImageSegmenter | null = null;
+let initPromise: Promise<{
+  landmarker: PoseLandmarker;
+  segmenter: ImageSegmenter | null;
+  delegate: "GPU" | "CPU";
+}> | null = null;
+
+const WASM_URL =
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm";
+const POSE_MODEL_URL =
+  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const SEGMENTER_MODEL_URL =
+  "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
 
 /**
- * Lazily loads MediaPipe PoseLandmarker only when Live Fit is started.
- * Runs 100% locally in the browser via WebAssembly/GPU.
+ * Lazily loads MediaPipe PoseLandmarker (with automatic GPU -> CPU fallback)
+ * and ImageSegmenter for local browser-only body segmentation.
  */
-export async function getPoseLandmarker(): Promise<PoseLandmarker> {
-  if (landmarkerInstance) return landmarkerInstance;
+export async function initBodyTracking(): Promise<{
+  landmarker: PoseLandmarker;
+  segmenter: ImageSegmenter | null;
+  delegate: "GPU" | "CPU";
+}> {
+  if (landmarkerInstance) {
+    return {
+      landmarker: landmarkerInstance,
+      segmenter: segmenterInstance,
+      delegate: "GPU",
+    };
+  }
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    const vision = await FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm"
-    );
-    const landmarker = await PoseLandmarker.createFromOptions(vision, {
-      baseOptions: {
-        modelAssetPath:
-          "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-        delegate: "GPU",
-      },
-      runningMode: "VIDEO",
-      numPoses: 1,
-      minPoseDetectionConfidence: 0.45,
-      minPosePresenceConfidence: 0.45,
-      minTrackingConfidence: 0.45,
-    });
+    const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+    let delegate: "GPU" | "CPU" = "GPU";
+    let landmarker: PoseLandmarker;
+
+    try {
+      landmarker = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: "GPU" },
+        runningMode: "VIDEO",
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.45,
+        minPosePresenceConfidence: 0.45,
+        minTrackingConfidence: 0.45,
+      });
+    } catch {
+      delegate = "CPU";
+      landmarker = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: "CPU" },
+        runningMode: "VIDEO",
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.45,
+        minPosePresenceConfidence: 0.45,
+        minTrackingConfidence: 0.45,
+      });
+    }
+
+    let segmenter: ImageSegmenter | null = null;
+    try {
+      segmenter = await ImageSegmenter.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: SEGMENTER_MODEL_URL, delegate },
+        runningMode: "VIDEO",
+        outputCategoryMask: true,
+        outputConfidenceMasks: false,
+      });
+    } catch {
+      segmenter = null;
+    }
+
     landmarkerInstance = landmarker;
-    return landmarker;
+    segmenterInstance = segmenter;
+    return { landmarker, segmenter, delegate };
   })();
 
   return initPromise;
 }
 
-export function extractUpperBody(
+export function extractBodyLandmarks(
   landmarker: PoseLandmarker,
   video: HTMLVideoElement,
   timestampMs: number
-): UpperBodyLandmarks | null {
+): BodyLandmarks | null {
   if (video.readyState < 2 || video.videoWidth === 0) return null;
 
   const result = landmarker.detectForVideo(video, timestampMs);
   const pose = result.landmarks?.[0];
-  if (!pose || pose.length < 25) return null;
-
-  const leftShoulder = pose[11];
-  const rightShoulder = pose[12];
-  const leftElbow = pose[13];
-  const rightElbow = pose[14];
-  const leftHip = pose[23];
-  const rightHip = pose[24];
+  if (!pose || pose.length < 29) return null;
 
   const vis = [
-    leftShoulder.visibility ?? 0.5,
-    rightShoulder.visibility ?? 0.5,
-    leftHip.visibility ?? 0.4,
-    rightHip.visibility ?? 0.4,
+    pose[11].visibility ?? 0.5,
+    pose[12].visibility ?? 0.5,
+    pose[23].visibility ?? 0.4,
+    pose[24].visibility ?? 0.4,
   ];
   const confidence = vis.reduce((a, b) => a + b, 0) / vis.length;
 
   return {
-    leftShoulder,
-    rightShoulder,
-    leftElbow,
-    rightElbow,
-    leftHip,
-    rightHip,
+    nose: pose[0],
+    leftShoulder: pose[11],
+    rightShoulder: pose[12],
+    leftElbow: pose[13],
+    rightElbow: pose[14],
+    leftWrist: pose[15],
+    rightWrist: pose[16],
+    leftHip: pose[23],
+    rightHip: pose[24],
+    leftKnee: pose[25],
+    rightKnee: pose[26],
+    leftAnkle: pose[27],
+    rightAnkle: pose[28],
     confidence,
   };
 }
