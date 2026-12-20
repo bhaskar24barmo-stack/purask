@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import {
@@ -388,8 +389,45 @@ export default function StudioPage() {
             {/* A. Garment & Colour */}
             <div className="space-y-2.5">
               <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-industrial">
-                1. GARMENT & SIZE
+                1. GARMENT, JERSEY PRESET & SIZE
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setGarmentIdx(0);
+                  setSide("back");
+                  setLayers([
+                    {
+                      id: nextId("jrs_name"),
+                      type: "text",
+                      side: "back",
+                      content: "PURASK",
+                      font: "Oswald",
+                      color: color.hex === "#F1F0EC" ? "#080808" : "#F1F0EC",
+                      x: 50,
+                      y: 28,
+                      scale: 1.2,
+                      rotation: 0,
+                    },
+                    {
+                      id: nextId("jrs_num"),
+                      type: "text",
+                      side: "back",
+                      content: "07",
+                      font: "Syne",
+                      color: color.hex === "#F1F0EC" ? "#080808" : "#F1F0EC",
+                      x: 50,
+                      y: 52,
+                      scale: 2.2,
+                      rotation: 0,
+                    },
+                  ]);
+                  setStatusMsg("Loaded Streetwear Jersey template (Back Name + Number).");
+                }}
+                className="min-h-[38px] w-full cursor-pointer border border-burgundy/70 bg-burgundy/20 text-[10px] font-bold uppercase tracking-[0.2em] text-bone hover:bg-burgundy"
+              >
+                LOAD STREETWEAR JERSEY TEMPLATE (NAME + 07)
+              </button>
               <div className="grid grid-cols-2 gap-2">
                 {GARMENT_OPTIONS.map((g, idx) => (
                   <button
@@ -585,6 +623,12 @@ export default function StudioPage() {
                   <ShoppingBag className="h-3.5 w-3.5" /> ADD ({formatInr(garment.priceInr)})
                 </button>
               </div>
+              <Link
+                href="/live-fit"
+                className="flex min-h-[42px] w-full items-center justify-center border border-industrial/40 text-[10px] font-semibold uppercase tracking-[0.22em] text-chrome hover:border-bone hover:text-bone"
+              >
+                TRY ON IN LIVE FIT CAMERA →
+              </Link>
               {statusMsg && <p className="text-[11px] text-chrome">{statusMsg}</p>}
               {savedDesigns.length > 0 && (
                 <p className="text-[10px] uppercase tracking-[0.18em] text-industrial">

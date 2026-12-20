@@ -20,6 +20,7 @@ const NAV_LINKS = [
   { label: "New Arrivals", href: "/shop?filter=new" },
   { label: "Collections", href: "/shop?sort=featured" },
   { label: "Customize", href: "/studio" },
+  { label: "Live Fit", href: "/live-fit" },
   { label: "About", href: "/about" },
 ];
 

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { Heart, Ruler, ShieldCheck, Truck, ZoomIn } from "lucide-react";
+import { Camera, Heart, Ruler, ShieldCheck, Sliders, Truck, ZoomIn } from "lucide-react";
+import { SizeAssistModal } from "@/components/LiveFit/SizeAssistModal";
 import { formatInr } from "@/lib/catalog";
 import { useUniverse } from "@/lib/universe-store";
 import { Container } from "@/components/ui/Container";
@@ -41,7 +42,7 @@ function ProductDetailContent() {
     product.sizes.includes("M") ? "M" : product.sizes[0]
   );
   const [qty, setQty] = useState(1);
-  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [sizeAssistOpen, setSizeAssistOpen] = useState(false);
 
   const activeColor = product.colors[colorIdx] ?? product.colors[0];
   const wished = wishlistIds.includes(product.id);
@@ -181,7 +182,7 @@ function ProductDetailContent() {
               </div>
             </div>
 
-            {/* Size + Size Guide */}
+            {/* Size + Size Assist */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-[10px] uppercase tracking-[0.26em] text-industrial">
@@ -189,10 +190,10 @@ function ProductDetailContent() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setSizeGuideOpen((v) => !v)}
-                  className="inline-flex cursor-pointer items-center gap-1 text-[10px] uppercase tracking-[0.2em] text-chrome underline"
+                  onClick={() => setSizeAssistOpen(true)}
+                  className="inline-flex cursor-pointer items-center gap-1 text-[10px] uppercase tracking-[0.2em] text-bone underline"
                 >
-                  <Ruler className="h-3.5 w-3.5" /> SIZE GUIDE
+                  <Ruler className="h-3.5 w-3.5" /> SIZE ASSIST
                 </button>
               </div>
               <div className="grid grid-cols-4 gap-2">
@@ -212,11 +213,6 @@ function ProductDetailContent() {
                   </button>
                 ))}
               </div>
-              {sizeGuideOpen && (
-                <div className="border border-industrial/30 bg-graphite/60 p-3 text-[11px] text-chrome">
-                  Oversized boxy fit (Demo chart): S (Chest 44&quot;), M (46&quot;), L (48&quot;), XL (50&quot;).
-                </div>
-              )}
             </div>
 
             {/* Quantity */}
@@ -277,6 +273,20 @@ function ProductDetailContent() {
               >
                 BUY NOW (SANDBOX CHECKOUT)
               </button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link
+                  href={`/live-fit?id=${product.id}`}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-burgundy bg-burgundy/20 text-[10px] font-bold uppercase tracking-[0.2em] text-bone hover:bg-burgundy"
+                >
+                  <Camera className="h-3.5 w-3.5" /> TRY ON LIVE
+                </Link>
+                <Link
+                  href="/studio"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-industrial/40 text-[10px] font-semibold uppercase tracking-[0.2em] text-chrome hover:border-bone hover:text-bone"
+                >
+                  <Sliders className="h-3.5 w-3.5" /> CUSTOMIZE
+                </Link>
+              </div>
             </div>
 
             <div className="space-y-2 border-t border-industrial/25 pt-4 text-xs text-chrome">
@@ -305,6 +315,11 @@ function ProductDetailContent() {
         </div>
       </Container>
       <ProductInspectorModal />
+      <SizeAssistModal
+        open={sizeAssistOpen}
+        onClose={() => setSizeAssistOpen(false)}
+        onApplySize={(s) => setSize(s)}
+      />
     </section>
   );
 }
