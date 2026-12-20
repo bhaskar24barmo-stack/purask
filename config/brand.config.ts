@@ -11,9 +11,9 @@ export const brand = {
     studio: { label: "PURASK STUDIO", href: "/studio" },
   },
   logo: {
-    lockup: "/brand/lockup-full.png",
-    mark: "/brand/logo-mark-full.png",
-    wordmark: "/brand/wordmark-full.png",
+    lockup: "/brand/purask-chrome-lockup.jpg",
+    mark: "/brand/purask-pk-mark.jpg",
+    wordmark: "/brand/purask-wordmark-chrome.jpg",
     icon: "/brand/icon-star.png",
     badge: "/brand/badge-pik.png",
   },

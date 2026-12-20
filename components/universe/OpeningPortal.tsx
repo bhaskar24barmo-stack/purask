@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { brand } from "@/config/brand.config";
 import { useUniverse } from "@/lib/universe-store";
-import { EmblemSvg } from "@/components/ui/EmblemSvg";
+import { Logo } from "@/components/ui/Logo";
 
 export function OpeningPortal() {
   const { portalEntered, enterPortal } = useUniverse();
@@ -32,22 +32,15 @@ export function OpeningPortal() {
 
           <div className="flex flex-col items-center text-center">
             <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
+              initial={{ opacity: 0, scale: 0.92 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-              className="mb-6"
+              transition={{ duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
+              className="mb-4 w-[280px] sm:w-[440px] md:w-[540px]"
             >
-              <EmblemSvg className="h-14 w-14 sm:h-16 sm:w-16" />
+              <Logo variant="lockup" className="h-auto w-full" />
             </motion.div>
 
-            <motion.h1
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.85, delay: 0.2 }}
-              className="font-[family-name:var(--font-condensed)] text-6xl font-bold uppercase tracking-[0.16em] text-bone sm:text-8xl"
-            >
-              {brand.name}
-            </motion.h1>
+            <h1 className="sr-only">{brand.name}</h1>
 
             <motion.p
               initial={{ opacity: 0, y: 12 }}

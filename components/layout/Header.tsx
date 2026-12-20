@@ -8,7 +8,7 @@ import { Menu, ShoppingBag, User, X } from "lucide-react";
 import { brand } from "@/config/brand.config";
 import { cn } from "@/lib/utils";
 import { useUniverse } from "@/lib/universe-store";
-import { EmblemSvg } from "@/components/ui/EmblemSvg";
+import { Logo } from "@/components/ui/Logo";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { Divider } from "@/components/ui/Divider";
 
@@ -101,10 +101,7 @@ export function Header() {
             aria-label={`${brand.name} Home`}
             className="flex min-h-[44px] items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bone"
           >
-            <EmblemSvg className="h-7 w-7" />
-            <span className="ml-2 font-[family-name:var(--font-condensed)] text-lg font-bold uppercase tracking-[0.22em] text-bone">
-              {brand.name}
-            </span>
+            <Logo variant="wordmark" className="h-6 w-auto max-w-[165px] sm:h-7" />
           </Link>
 
           <nav aria-label="Primary" className="hidden md:flex items-center gap-5 lg:gap-8">
@@ -182,10 +179,7 @@ export function Header() {
           >
             <div className="flex items-center justify-between">
               <Link href="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-2">
-                <EmblemSvg className="h-7 w-7" />
-                <span className="font-[family-name:var(--font-condensed)] text-lg font-bold uppercase tracking-[0.22em] text-bone">
-                  {brand.name}
-                </span>
+                <Logo variant="wordmark" className="h-6 w-auto" />
               </Link>
               <button
                 type="button"

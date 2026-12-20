@@ -7,7 +7,7 @@ import { Menu, ShoppingBag, Volume2, VolumeX, X } from "lucide-react";
 import { brand } from "@/config/brand.config";
 import { PROTOTYPE_PRODUCTS, UNIVERSE_ZONES } from "@/lib/catalog";
 import { useUniverse } from "@/lib/universe-store";
-import { EmblemSvg } from "@/components/ui/EmblemSvg";
+import { Logo } from "@/components/ui/Logo";
 import { cn } from "@/lib/utils";
 
 const EXTRA_ROUTES = [
@@ -51,10 +51,7 @@ export function UniverseHUD() {
             aria-label="Return to Zone 01"
             className="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bone"
           >
-            <EmblemSvg className="h-7 w-7" />
-            <span className="font-[family-name:var(--font-condensed)] text-lg font-bold uppercase tracking-[0.22em] text-bone">
-              {brand.name}
-            </span>
+            <Logo variant="wordmark" className="h-6 w-auto sm:h-7" />
           </button>
         </div>
 
@@ -234,10 +231,7 @@ export function UniverseHUD() {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <EmblemSvg className="h-7 w-7" />
-                <span className="font-[family-name:var(--font-condensed)] text-xl font-bold uppercase tracking-[0.2em]">
-                  {brand.name}
-                </span>
+                <Logo variant="wordmark" className="h-7 w-auto" />
               </div>
               <button
                 type="button"
