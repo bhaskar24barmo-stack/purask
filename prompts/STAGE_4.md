@@ -1,0 +1,11 @@
+# STAGE 4 PROMPT: Supabase, auth, orders, admin
+Prerequisite: Stage 3 committed. I have created a Supabase project and put keys in .env.local (never ask me to paste keys in chat). Read AGENTS.md, BRAND.md, PROJECT_BRIEF.md. Build STAGE 4 ONLY.
+
+1. Inspect project; plan. Install @supabase/supabase-js and @supabase/ssr.
+2. SQL migrations in `supabase/migrations/`: profiles (role: customer|admin), products, product_variants, categories, collections, inventory, carts (optional), orders, order_items, addresses, designs, design_assets, production_jobs (status workflow), order_status_history. Row Level Security on every table: customers only access their own rows; admin role via profiles; storage buckets `design-uploads` (private) and `product-images` (public read). Provide seed script for demo products.
+3. Swap `lib/products.ts` and the design repository to Supabase while keeping the same interfaces. Keep demo data fallback behind an env flag.
+4. Auth: email + password and Google (if configured), pages /login, /signup, /account (profile, addresses, order history, order detail with tracking timeline, saved designs). Protected routes via middleware; server-side session checks.
+5. Orders: server action/route creates an order in `pending_payment` state from cart (server recomputes prices from DB, never trusts client prices). Order confirmation page that states the true status. No payment yet.
+6. Admin at /admin (role check on server AND RLS): product CRUD with image upload, categories, collections, inventory, orders list and detail with status changes, customers, custom design submissions with preview + download of artwork zip (per print area PNG + JSON + production sheet), production status board (queued, printing, QC, packed, shipped), printing instructions notes, sales analytics (revenue by day, orders, top products) from real data.
+7. Security: validate all inputs with Zod, rate limit sensitive routes, signed URLs for private uploads, never expose service role key to the client.
+8. Quality gate: lint, build, test sign-up, login, RLS (a user cannot read another's order), admin-only access, upload and download. Report honestly, including anything untestable without my keys.

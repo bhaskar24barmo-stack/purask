@@ -1,0 +1,11 @@
+{
+  "note": "Edit titles, copy and file names. Text is overlaid by code, not baked into the video.",
+  "chapters": [
+    { "id": "intro",    "video": "/video/scene1.mp4", "mobile": "/video/scene1-mobile.mp4", "poster": "/video/scene1-poster.jpg", "eyebrow": "EST. 2026", "title": "PURASK", "subtitle": "BREAK THE ORDINARY.", "ctas": [{"label":"SHOP COLLECTION","href":"/shop"},{"label":"CREATE YOUR OWN","href":"/studio"}] },
+    { "id": "walk",     "video": "/video/scene2.mp4", "mobile": "/video/scene2-mobile.mp4", "poster": "/video/scene2-poster.jpg", "eyebrow": "NEW DROP", "title": "TWO IDENTITIES", "subtitle": "One rebellion." },
+    { "id": "fabric",   "video": "/video/scene3.mp4", "mobile": "/video/scene3-mobile.mp4", "poster": "/video/scene3-poster.jpg", "eyebrow": "CRAFT", "title": "HEAVYWEIGHT. UNCOMPROMISING.", "subtitle": "Fabric details placeholder - edit with real specs." },
+    { "id": "showroom", "video": "/video/scene4.mp4", "mobile": "/video/scene4-mobile.mp4", "poster": "/video/scene4-poster.jpg", "eyebrow": "THE SHOWROOM", "title": "ENTER THE COLLECTION", "ctas": [{"label":"EXPLORE","href":"/showroom"}] },
+    { "id": "studio",   "video": "/video/scene5.mp4", "mobile": "/video/scene5-mobile.mp4", "poster": "/video/scene5-poster.jpg", "eyebrow": "PURASK STUDIO", "title": "ZERO LIMITATIONS", "subtitle": "Design it. Wear it.", "ctas": [{"label":"CREATE YOUR OWN","href":"/studio"}] },
+    { "id": "final",    "video": "/video/scene6.mp4", "mobile": "/video/scene6-mobile.mp4", "poster": "/video/scene6-poster.jpg", "title": "BREAK THE ORDINARY.", "ctas": [{"label":"SHOP COLLECTION","href":"/shop"}] }
+  ]
+}

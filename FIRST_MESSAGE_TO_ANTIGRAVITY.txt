@@ -1,0 +1,3 @@
+(Paste this as your very first message, after opening the project folder in Antigravity)
+
+I am building the PURASK website. Read AGENTS.md, BRAND.md and PROJECT_BRIEF.md in this project, then read prompts/STAGE_1.md and execute Stage 1 only. Inspect the existing Next.js project first and show me your plan before coding. Do not start any other stage.

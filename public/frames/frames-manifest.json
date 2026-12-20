@@ -1,0 +1,149 @@
+{
+    "totals":  {
+                   "mobileBytes":  5635776,
+                   "desktopMB":  19.91,
+                   "desktopBytes":  20875190,
+                   "mobileMB":  5.37
+               },
+    "generatedAt":  "2026-12-20T22:17:50.9922016+05:30",
+    "chapters":  {
+                     "intro":  {
+                                   "poster":  "/frames/intro/poster.webp",
+                                   "sourceFile":  "Mascot_standing_with_arms_crossed_b764392b.mp4",
+                                   "desktop":  {
+                                                   "pattern":  "/frames/intro/desktop/f_{index}.webp",
+                                                   "width":  1280,
+                                                   "totalBytes":  2394644,
+                                                   "frameCount":  160,
+                                                   "fps":  20,
+                                                   "totalMB":  2.28,
+                                                   "height":  720
+                                               },
+                                   "placeholder":  "/frames/intro/placeholder.webp",
+                                   "mobile":  {
+                                                  "pattern":  "/frames/intro/mobile/f_{index}.webp",
+                                                  "width":  720,
+                                                  "totalBytes":  652190,
+                                                  "frameCount":  96,
+                                                  "fps":  12,
+                                                  "totalMB":  0.62,
+                                                  "height":  405
+                                              }
+                               },
+                     "walk":  {
+                                  "poster":  "/frames/walk/poster.webp",
+                                  "sourceFile":  "Character_strutting_down_dark_co…_e38b7504.mp4",
+                                  "desktop":  {
+                                                  "pattern":  "/frames/walk/desktop/f_{index}.webp",
+                                                  "width":  1280,
+                                                  "totalBytes":  2523054,
+                                                  "frameCount":  160,
+                                                  "fps":  20,
+                                                  "totalMB":  2.41,
+                                                  "height":  720
+                                              },
+                                  "placeholder":  "/frames/walk/placeholder.webp",
+                                  "mobile":  {
+                                                 "pattern":  "/frames/walk/mobile/f_{index}.webp",
+                                                 "width":  720,
+                                                 "totalBytes":  690898,
+                                                 "frameCount":  96,
+                                                 "fps":  12,
+                                                 "totalMB":  0.66,
+                                                 "height":  405
+                                             }
+                              },
+                     "fabric":  {
+                                    "poster":  "/frames/fabric/poster.webp",
+                                    "sourceFile":  "Character_flexing_hoodie_sleeve_15112aa9.mp4",
+                                    "desktop":  {
+                                                    "pattern":  "/frames/fabric/desktop/f_{index}.webp",
+                                                    "width":  1280,
+                                                    "totalBytes":  6265390,
+                                                    "frameCount":  160,
+                                                    "fps":  20,
+                                                    "totalMB":  5.98,
+                                                    "height":  720
+                                                },
+                                    "placeholder":  "/frames/fabric/placeholder.webp",
+                                    "mobile":  {
+                                                   "pattern":  "/frames/fabric/mobile/f_{index}.webp",
+                                                   "width":  720,
+                                                   "totalBytes":  1642974,
+                                                   "frameCount":  96,
+                                                   "fps":  12,
+                                                   "totalMB":  1.57,
+                                                   "height":  405
+                                               }
+                                },
+                     "showroom":  {
+                                      "poster":  "/frames/showroom/poster.webp",
+                                      "sourceFile":  "Mascot_and_robot_exploring_showroom_772b2762.mp4",
+                                      "desktop":  {
+                                                      "pattern":  "/frames/showroom/desktop/f_{index}.webp",
+                                                      "width":  1280,
+                                                      "totalBytes":  3258800,
+                                                      "frameCount":  160,
+                                                      "fps":  20,
+                                                      "totalMB":  3.11,
+                                                      "height":  720
+                                                  },
+                                      "placeholder":  "/frames/showroom/placeholder.webp",
+                                      "mobile":  {
+                                                     "pattern":  "/frames/showroom/mobile/f_{index}.webp",
+                                                     "width":  720,
+                                                     "totalBytes":  920416,
+                                                     "frameCount":  96,
+                                                     "fps":  12,
+                                                     "totalMB":  0.88,
+                                                     "height":  405
+                                                 }
+                                  },
+                     "studio":  {
+                                    "poster":  "/frames/studio/poster.webp",
+                                    "sourceFile":  "Character_holding_shifting_t-shirt_08fa3ab9.mp4",
+                                    "desktop":  {
+                                                    "pattern":  "/frames/studio/desktop/f_{index}.webp",
+                                                    "width":  1280,
+                                                    "totalBytes":  2963892,
+                                                    "frameCount":  160,
+                                                    "fps":  20,
+                                                    "totalMB":  2.83,
+                                                    "height":  720
+                                                },
+                                    "placeholder":  "/frames/studio/placeholder.webp",
+                                    "mobile":  {
+                                                   "pattern":  "/frames/studio/mobile/f_{index}.webp",
+                                                   "width":  720,
+                                                   "totalBytes":  801402,
+                                                   "frameCount":  96,
+                                                   "fps":  12,
+                                                   "totalMB":  0.76,
+                                                   "height":  405
+                                               }
+                                },
+                     "final":  {
+                                   "poster":  "/frames/final/poster.webp",
+                                   "sourceFile":  "Three_characters_pose_together_c5f80b1a.mp4",
+                                   "desktop":  {
+                                                   "pattern":  "/frames/final/desktop/f_{index}.webp",
+                                                   "width":  1280,
+                                                   "totalBytes":  3469410,
+                                                   "frameCount":  160,
+                                                   "fps":  20,
+                                                   "totalMB":  3.31,
+                                                   "height":  720
+                                               },
+                                   "placeholder":  "/frames/final/placeholder.webp",
+                                   "mobile":  {
+                                                  "pattern":  "/frames/final/mobile/f_{index}.webp",
+                                                  "width":  720,
+                                                  "totalBytes":  927896,
+                                                  "frameCount":  96,
+                                                  "fps":  12,
+                                                  "totalMB":  0.88,
+                                                  "height":  405
+                                              }
+                               }
+                 }
+}
