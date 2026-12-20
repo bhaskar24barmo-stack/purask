@@ -1,0 +1,2 @@
+Place your verified, licensed PURASK images in this folder.
+Suggested formats: JPG, JPEG, PNG, WebP.
