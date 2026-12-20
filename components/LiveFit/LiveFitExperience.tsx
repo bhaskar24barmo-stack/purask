@@ -31,6 +31,7 @@ import {
   LOCAL_MEDIAPIPE_ADAPTER,
 } from "@/services/tryOnProvider";
 import {
+  drawGarmentCentered,
   drawGarmentOnBody,
   loadTransparentGarmentSprite,
   type SmoothedPoseBox,
@@ -118,6 +119,16 @@ export function LiveFitExperience() {
   const lowerSpriteRef = useRef<HTMLCanvasElement | null>(null);
   const upperBoxRef = useRef<SmoothedPoseBox | null>(null);
   const lowerBoxRef = useRef<SmoothedPoseBox | null>(null);
+  const landmarkerRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["landmarker"] | null>(null);
+  const scaleAdjustRef = useRef(scaleAdjust);
+  const sizeRef = useRef(size);
+  const showSkeletonRef = useRef(showSkeleton);
+
+  useEffect(() => {
+    scaleAdjustRef.current = scaleAdjust;
+    sizeRef.current = size;
+    showSkeletonRef.current = showSkeleton;
+  }, [scaleAdjust, size, showSkeleton]);
 
   const activeColor = primaryProduct.colors[colorIdx] ?? primaryProduct.colors[0];
 
@@ -178,118 +189,159 @@ export function LiveFitExperience() {
       }
 
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
+      const videoEl = videoRef.current;
+      if (videoEl) {
+        videoEl.srcObject = stream;
+        await new Promise<void>((resolve) => {
+          const onReady = () => {
+            videoEl.removeEventListener("loadedmetadata", onReady);
+            resolve();
+          };
+          if (videoEl.readyState >= 1) {
+            resolve();
+          } else {
+            videoEl.addEventListener("loadedmetadata", onReady);
+            window.setTimeout(resolve, 1500);
+          }
+        });
+        await videoEl.play().catch(() => {});
       }
       setCameraActive(true);
 
-      try {
-        const { landmarker, delegate } = await initBodyTracking();
-        setDelegateMode(delegate);
-        setTrackingLoading(false);
+      // Start render loop immediately so live camera + garment show even while MediaPipe loads
+      let lastTs = -1;
+      let frameCounter = 0;
+      let fpsTimer = performance.now();
 
-        let lastTs = -1;
-        let frameCounter = 0;
-        let fpsTimer = performance.now();
+      const renderLoop = () => {
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        if (video && canvas && video.readyState >= 2 && video.videoWidth > 0) {
+          if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+          }
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            const now = performance.now();
+            const mirrored = mode === "user";
 
-        const renderLoop = () => {
-          const video = videoRef.current;
-          const canvas = canvasRef.current;
-          if (video && canvas && video.readyState >= 2) {
-            if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
-              canvas.width = video.videoWidth || 720;
-              canvas.height = video.videoHeight || 960;
+            ctx.save();
+            if (mirrored) {
+              ctx.translate(canvas.width, 0);
+              ctx.scale(-1, 1);
             }
-            const ctx = canvas.getContext("2d");
-            if (ctx) {
-              const now = performance.now();
-              const mirrored = mode === "user";
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
 
-              // Draw live camera frame
-              ctx.save();
-              if (mirrored) {
-                ctx.translate(canvas.width, 0);
-                ctx.scale(-1, 1);
-              }
-              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-              ctx.restore();
+            const totalScale =
+              (SIZE_SCALE_MAP[sizeRef.current] ?? 1.0) * scaleAdjustRef.current;
+            const landmarker = landmarkerRef.current;
 
-              if (now > lastTs) {
-                lastTs = now;
-                const landmarks = extractBodyLandmarks(landmarker, video, now);
+            let tracked = false;
+            if (landmarker && now > lastTs) {
+              lastTs = now;
+              const landmarks = extractBodyLandmarks(landmarker, video, now);
 
-                if (landmarks && landmarks.confidence >= 0.35) {
-                  setLowConfidence(false);
-                  const totalScale = (SIZE_SCALE_MAP[size] ?? 1.0) * scaleAdjust;
+              if (landmarks && landmarks.confidence >= 0.35) {
+                tracked = true;
+                setLowConfidence(false);
 
-                  // Layer lower-body first (Mix & Match), then upper-body over waist
-                  if (lowerSpriteRef.current) {
-                    lowerBoxRef.current = drawGarmentOnBody(
-                      ctx,
-                      lowerSpriteRef.current,
-                      landmarks,
-                      "lower-body",
-                      canvas.width,
-                      canvas.height,
-                      mirrored,
-                      totalScale,
-                      lowerBoxRef.current
-                    );
-                  }
-                  if (upperSpriteRef.current) {
-                    upperBoxRef.current = drawGarmentOnBody(
-                      ctx,
-                      upperSpriteRef.current,
-                      landmarks,
-                      "upper-body",
-                      canvas.width,
-                      canvas.height,
-                      mirrored,
-                      totalScale,
-                      upperBoxRef.current
-                    );
-                  }
+                if (lowerSpriteRef.current) {
+                  lowerBoxRef.current = drawGarmentOnBody(
+                    ctx,
+                    lowerSpriteRef.current,
+                    landmarks,
+                    "lower-body",
+                    canvas.width,
+                    canvas.height,
+                    mirrored,
+                    totalScale,
+                    lowerBoxRef.current
+                  );
+                }
+                if (upperSpriteRef.current) {
+                  upperBoxRef.current = drawGarmentOnBody(
+                    ctx,
+                    upperSpriteRef.current,
+                    landmarks,
+                    "upper-body",
+                    canvas.width,
+                    canvas.height,
+                    mirrored,
+                    totalScale,
+                    upperBoxRef.current
+                  );
+                }
 
-                  if (showSkeleton) {
-                    const mapX = (nx: number) =>
-                      (mirrored ? 1 - nx : nx) * canvas.width;
-                    const mapY = (ny: number) => ny * canvas.height;
-                    ctx.strokeStyle = "rgba(241, 240, 236, 0.7)";
-                    ctx.lineWidth = 2;
-                    ctx.beginPath();
-                    ctx.moveTo(mapX(landmarks.leftShoulder.x), mapY(landmarks.leftShoulder.y));
-                    ctx.lineTo(mapX(landmarks.rightShoulder.x), mapY(landmarks.rightShoulder.y));
-                    ctx.lineTo(mapX(landmarks.rightHip.x), mapY(landmarks.rightHip.y));
-                    ctx.lineTo(mapX(landmarks.leftHip.x), mapY(landmarks.leftHip.y));
-                    ctx.closePath();
-                    ctx.stroke();
-                  }
-                } else {
-                  setLowConfidence(true);
+                if (showSkeletonRef.current) {
+                  const mapX = (nx: number) =>
+                    (mirrored ? 1 - nx : nx) * canvas.width;
+                  const mapY = (ny: number) => ny * canvas.height;
+                  ctx.strokeStyle = "rgba(241, 240, 236, 0.7)";
+                  ctx.lineWidth = 2;
+                  ctx.beginPath();
+                  ctx.moveTo(mapX(landmarks.leftShoulder.x), mapY(landmarks.leftShoulder.y));
+                  ctx.lineTo(mapX(landmarks.rightShoulder.x), mapY(landmarks.rightShoulder.y));
+                  ctx.lineTo(mapX(landmarks.rightHip.x), mapY(landmarks.rightHip.y));
+                  ctx.lineTo(mapX(landmarks.leftHip.x), mapY(landmarks.leftHip.y));
+                  ctx.closePath();
+                  ctx.stroke();
                 }
               }
+            }
 
-              frameCounter++;
-              if (now - fpsTimer >= 1000) {
-                setFps(frameCounter);
-                frameCounter = 0;
-                fpsTimer = now;
+            // Always render selected garment (centered fallback if pose not locked yet)
+            if (!tracked) {
+              setLowConfidence(Boolean(landmarker));
+              if (lowerSpriteRef.current) {
+                drawGarmentCentered(
+                  ctx,
+                  lowerSpriteRef.current,
+                  "lower-body",
+                  canvas.width,
+                  canvas.height,
+                  totalScale
+                );
+              }
+              if (upperSpriteRef.current) {
+                drawGarmentCentered(
+                  ctx,
+                  upperSpriteRef.current,
+                  "upper-body",
+                  canvas.width,
+                  canvas.height,
+                  totalScale
+                );
               }
             }
-          }
-          rafRef.current = requestAnimationFrame(renderLoop);
-        };
 
+            frameCounter++;
+            if (now - fpsTimer >= 1000) {
+              setFps(frameCounter);
+              frameCounter = 0;
+              fpsTimer = now;
+            }
+          }
+        }
         rafRef.current = requestAnimationFrame(renderLoop);
+      };
+
+      rafRef.current = requestAnimationFrame(renderLoop);
+
+      try {
+        const { landmarker, delegate } = await initBodyTracking();
+        landmarkerRef.current = landmarker;
+        setDelegateMode(delegate);
+        setTrackingLoading(false);
       } catch {
         setTrackingLoading(false);
         setCameraError(
-          "MediaPipe Pose failed to initialize. Showing static product preview."
+          "Pose tracking unavailable on this connection — showing live centered garment overlay."
         );
       }
     },
-    [size, scaleAdjust, showSkeleton, stopAll]
+    [stopAll]
   );
 
   useEffect(() => {
@@ -400,14 +452,23 @@ export function LiveFitExperience() {
 
       {/* MAIN TRY-ON VIEWPORT */}
       <div className="relative flex-1 overflow-hidden bg-[#0a0a0a]">
-        <video ref={videoRef} playsInline muted className="hidden" />
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0"
+        />
 
-        {cameraActive ? (
-          <canvas
-            ref={canvasRef}
-            className="h-full w-full object-contain"
-          />
-        ) : (
+        <canvas
+          ref={canvasRef}
+          className={cn(
+            "relative z-10 h-full w-full object-contain",
+            !cameraActive && "hidden"
+          )}
+        />
+
+        {!cameraActive && (
           /* Clean 2D Product Fallback when camera is off or denied */
           <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
             <div className="flex gap-4">

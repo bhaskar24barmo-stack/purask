@@ -562,11 +562,24 @@ export function ScrollSequence({ chapters }: ScrollSequenceProps) {
                   )}
                 </motion.div>
 
-                {/* Scroll hint on Chapter 1 */}
+                {/* Scroll hint & quick store jump on Chapter 1 */}
                 {idx === 0 && (
-                  <div className="mt-8 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-chrome/80">
-                    <ChevronDown className="h-4 w-4 animate-bounce text-burgundy" />
-                    <span>{brand.tagline} SCROLL TO EXPLORE</span>
+                  <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-chrome/80">
+                      <ChevronDown className="h-4 w-4 animate-bounce text-burgundy" />
+                      <span>{brand.tagline} SCROLL TO EXPLORE</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Button href="/live-fit" variant="outline" size="sm">
+                        TRY ON LIVE
+                      </Button>
+                      <a
+                        href="#main-store"
+                        className="inline-flex min-h-[44px] items-center px-3 text-[10px] font-semibold uppercase tracking-[0.26em] text-chrome underline underline-offset-4 hover:text-bone"
+                      >
+                        ENTER STORE ↓
+                      </a>
+                    </div>
                   </div>
                 )}
               </div>

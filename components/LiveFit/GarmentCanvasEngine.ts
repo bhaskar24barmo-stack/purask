@@ -15,7 +15,9 @@ export async function loadTransparentGarmentSprite(
 
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
-    el.crossOrigin = "anonymous";
+    if (imageUrl.startsWith("http")) {
+      el.crossOrigin = "anonymous";
+    }
     el.onload = () => resolve(el);
     el.onerror = () => reject(new Error(`Failed to load ${imageUrl}`));
     el.src = imageUrl;
@@ -29,27 +31,29 @@ export async function loadTransparentGarmentSprite(
 
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-  // Sample top-left corner pixel to detect studio backdrop colour
-  const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const px = data.data;
-  const bgR = px[0];
-  const bgG = px[1];
-  const bgB = px[2];
+  try {
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const px = data.data;
+    const bgR = px[0];
+    const bgG = px[1];
+    const bgB = px[2];
 
-  // Strip pixels close to the sampled studio backdrop with soft edge feather
-  for (let i = 0; i < px.length; i += 4) {
-    const dr = px[i] - bgR;
-    const dg = px[i + 1] - bgG;
-    const db = px[i + 2] - bgB;
-    const dist = Math.sqrt(dr * dr + dg * dg + db * db);
-    if (dist < 28) {
-      px[i + 3] = 0;
-    } else if (dist < 48) {
-      px[i + 3] = Math.round(((dist - 28) / 20) * 255);
+    for (let i = 0; i < px.length; i += 4) {
+      const dr = px[i] - bgR;
+      const dg = px[i + 1] - bgG;
+      const db = px[i + 2] - bgB;
+      const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+      if (dist < 28) {
+        px[i + 3] = 0;
+      } else if (dist < 48) {
+        px[i + 3] = Math.round(((dist - 28) / 20) * 255);
+      }
     }
+    ctx.putImageData(data, 0, 0);
+  } catch {
+    // If tainted canvas, keep original image intact rather than failing
   }
 
-  ctx.putImageData(data, 0, 0);
   garmentSpriteCache.set(imageUrl, canvas);
   return canvas;
 }
@@ -60,6 +64,33 @@ export interface SmoothedPoseBox {
   width: number;
   height: number;
   angle: number;
+}
+
+/**
+ * Fallback/initial draw before Pose landmarks lock in so the selected
+ * garment is ALWAYS visible over the live camera feed.
+ */
+export function drawGarmentCentered(
+  ctx: CanvasRenderingContext2D,
+  sprite: HTMLCanvasElement,
+  region: TryOnRegion,
+  canvasW: number,
+  canvasH: number,
+  scaleAdjust: number,
+  offsetXNorm = 0,
+  offsetYNorm = 0
+) {
+  const aspect = sprite.width / Math.max(1, sprite.height);
+  const targetW = canvasW * 0.44 * scaleAdjust;
+  const targetH = targetW / Math.max(0.4, aspect);
+  const cx = canvasW * (0.5 + offsetXNorm);
+  const cy =
+    canvasH * ((region === "lower-body" ? 0.68 : 0.48) + offsetYNorm);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.drawImage(sprite, -targetW * 0.5, -targetH * 0.5, targetW, targetH);
+  ctx.restore();
 }
 
 export function drawGarmentOnBody(
@@ -91,14 +122,16 @@ export function drawGarmentOnBody(
     const raY = mapY(landmarks.rightAnkle.y);
 
     const hipSpan = Math.hypot(rhX - lhX, rhY - lhY);
-    const legLen = Math.max(hipSpan * 1.8, ((laY + raY) * 0.5 - (lhY + rhY) * 0.5) * 1.08);
+    const legLen = Math.max(
+      hipSpan * 1.8,
+      ((laY + raY) * 0.5 - (lhY + rhY) * 0.5) * 1.08
+    );
     targetCx = (lhX + rhX) * 0.5;
     targetCy = (lhY + rhY) * 0.5 + legLen * 0.45;
     targetW = hipSpan * 2.1 * scaleAdjust;
     targetH = legLen * scaleAdjust;
     targetAngle = Math.atan2(rhY - lhY, rhX - lhX);
   } else {
-    // Upper-body (T-shirts, Hoodies, Jackets, Sweatshirts)
     const lsX = mapX(landmarks.leftShoulder.x);
     const lsY = mapY(landmarks.leftShoulder.y);
     const rsX = mapX(landmarks.rightShoulder.x);
@@ -116,7 +149,6 @@ export function drawGarmentOnBody(
     targetCy = (lsY + rsY) * 0.5 + torsoH * 0.42;
     targetW = shoulderSpan * 2.05 * scaleAdjust;
     targetH = torsoH * 1.22 * scaleAdjust;
-    // Correct angle across mirrored/non-mirrored shoulders
     const dx = rsX - lsX;
     const dy = rsY - lsY;
     targetAngle = Math.atan2(dy, dx);
