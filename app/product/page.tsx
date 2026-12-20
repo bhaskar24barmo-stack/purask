@@ -10,7 +10,7 @@ import { formatInr } from "@/lib/catalog";
 import { useUniverse } from "@/lib/universe-store";
 import { Container } from "@/components/ui/Container";
 import { DemoBadge } from "@/components/ui/Badge";
-import { GarmentSculpture3D } from "@/components/3d/GarmentSculpture3D";
+import { PhotoSculpture3D } from "@/components/3d/PhotoSculpture3D";
 import { ProductCard } from "@/components/store/ProductCard";
 import { ProductInspectorModal } from "@/components/universe/ProductInspectorModal";
 import { cn } from "@/lib/utils";
@@ -67,10 +67,10 @@ function ProductDetailContent() {
                   <color attach="background" args={["#121212"]} />
                   <ambientLight intensity={0.65} />
                   <directionalLight position={[4, 6, 4]} intensity={1.8} color="#F1F0EC" />
-                  <GarmentSculpture3D
-                    silhouette={product.silhouette}
-                    colorHex={activeColor.hex}
-                    scale={1.15}
+                  <PhotoSculpture3D
+                    frontUrl={product.images.main}
+                    backUrl={product.images.back}
+                    scale={1.1}
                     showPedestal={false}
                   />
                   <OrbitControls enableZoom={false} enablePan={false} />

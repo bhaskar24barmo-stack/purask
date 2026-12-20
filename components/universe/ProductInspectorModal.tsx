@@ -6,7 +6,7 @@ import { OrbitControls } from "@react-three/drei";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { useUniverse } from "@/lib/universe-store";
-import { GarmentSculpture3D } from "@/components/3d/GarmentSculpture3D";
+import { PhotoSculpture3D } from "@/components/3d/PhotoSculpture3D";
 import { cn } from "@/lib/utils";
 
 export function ProductInspectorModal() {
@@ -66,11 +66,11 @@ export function ProductInspectorModal() {
                 <ambientLight intensity={0.6} />
                 <directionalLight position={[4, 6, 4]} intensity={1.8} color="#F1F0EC" />
                 <directionalLight position={[-4, -2, -4]} intensity={0.7} color="#C8C8C8" />
-                <GarmentSculpture3D
-                  silhouette={selectedProduct.silhouette}
-                  colorHex={activeColor.hex}
+                <PhotoSculpture3D
+                  frontUrl={selectedProduct.images.main}
+                  backUrl={selectedProduct.images.back}
                   position={[0, 0, 0]}
-                  scale={1.15}
+                  scale={1.08}
                   showPedestal={false}
                 />
                 <OrbitControls enableZoom={false} enablePan={false} />
