@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Menu, ShoppingBag, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowDown, Menu, ShoppingBag, Volume2, VolumeX, X } from "lucide-react";
 import { brand } from "@/config/brand.config";
 import { PROTOTYPE_PRODUCTS, UNIVERSE_ZONES } from "@/lib/catalog";
 import { useUniverse } from "@/lib/universe-store";
@@ -19,7 +19,13 @@ const EXTRA_ROUTES = [
   { label: "Cart", href: "/cart" },
 ];
 
-export function UniverseHUD() {
+export function UniverseHUD({
+  inStore = false,
+  onEnterStore,
+}: {
+  inStore?: boolean;
+  onEnterStore?: () => void;
+}) {
   const {
     portalEntered,
     activeZone,
@@ -35,7 +41,7 @@ export function UniverseHUD() {
 
   const zone = UNIVERSE_ZONES[activeZone] ?? UNIVERSE_ZONES[0];
 
-  if (!portalEntered) return null;
+  if (!portalEntered || inStore) return null;
 
   return (
     <>
@@ -66,6 +72,16 @@ export function UniverseHUD() {
         </div>
 
         <div className="pointer-events-auto flex items-center gap-1.5">
+          {onEnterStore && (
+            <button
+              type="button"
+              onClick={onEnterStore}
+              className="inline-flex h-11 cursor-pointer items-center gap-1.5 border border-bone bg-bone px-3 text-[10px] font-bold uppercase tracking-[0.22em] text-obsidian transition-colors hover:bg-chrome focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bone"
+            >
+              <span>ENTER STORE</span>
+              <ArrowDown className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={toggleMute}

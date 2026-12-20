@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { UNIVERSE_ZONES, PROTOTYPE_PRODUCTS } from "@/lib/catalog";
+import { UNIVERSE_ZONES } from "@/lib/catalog";
 import { useUniverse } from "@/lib/universe-store";
 import { WorldEnvironment } from "@/components/3d/WorldEnvironment";
 import { Zones3D } from "@/components/3d/Zones3D";
@@ -12,6 +12,8 @@ import { CameraRig } from "@/components/3d/CameraRig";
 import { OpeningPortal } from "./OpeningPortal";
 import { UniverseHUD } from "./UniverseHUD";
 import { ProductInspectorModal } from "./ProductInspectorModal";
+import { StorefrontSections } from "@/components/store/StorefrontSections";
+import { Header } from "@/components/layout/Header";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -42,7 +44,24 @@ export function UniverseExperience() {
   } = useUniverse();
 
   const scrollTrackRef = useRef<HTMLDivElement>(null);
+  const storeRef = useRef<HTMLDivElement>(null);
   const [webglOk, setWebglOk] = useState(true);
+  const [inStore, setInStore] = useState(false);
+
+  const enterStore = useCallback(() => {
+    storeRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const track = scrollTrackRef.current;
+      if (!track) return;
+      const rect = track.getBoundingClientRect();
+      setInStore(rect.bottom <= window.innerHeight * 0.45);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
@@ -103,12 +122,12 @@ export function UniverseExperience() {
     };
   }, [portalEntered, reducedMotion, webglOk]);
 
-  // Reduced-motion or WebGL-unsupported 2D editorial fallback
+  // Reduced-motion or WebGL-unsupported 2D editorial fallback + Full Store
   if (reducedMotion || !webglOk) {
     return (
-      <div className="min-h-screen bg-obsidian px-4 pb-24 pt-24 text-bone sm:px-8">
-        <UniverseHUD />
-        <div className="mx-auto max-w-5xl space-y-16">
+      <div className="min-h-screen bg-obsidian text-bone">
+        <Header />
+        <div className="mx-auto max-w-5xl space-y-10 px-4 pb-16 pt-24 sm:px-8">
           {UNIVERSE_ZONES.map((z) => (
             <section
               key={z.code}
@@ -121,28 +140,10 @@ export function UniverseExperience() {
                 {z.name}
               </h2>
               <p className="mt-2 text-sm text-chrome">{z.subtitle}</p>
-              {(z.index === 2 || z.index === 4) && (
-                <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {PROTOTYPE_PRODUCTS.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setSelectedProduct(p)}
-                      className="border border-industrial/35 bg-obsidian p-4 text-left hover:border-bone"
-                    >
-                      <p className="text-xs font-semibold uppercase tracking-[0.2em]">
-                        {p.name}
-                      </p>
-                      <p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-industrial">
-                        {p.priceDisplay}
-                      </p>
-                    </button>
-                  ))}
-                </div>
-              )}
             </section>
           ))}
         </div>
+        <StorefrontSections />
         <ProductInspectorModal />
       </div>
     );
@@ -150,8 +151,14 @@ export function UniverseExperience() {
 
   return (
     <div className="relative bg-obsidian">
-      {/* Persistent Fullscreen 3D World */}
-      <div className="fixed inset-0 z-0 h-[100svh] w-full">
+      {/* Persistent Fullscreen 3D World (fades out cleanly once user enters Main Store) */}
+      <div
+        className="fixed inset-0 z-0 h-[100svh] w-full transition-opacity duration-500"
+        style={{
+          opacity: inStore ? 0 : 1,
+          pointerEvents: inStore ? "none" : "auto",
+        }}
+      >
         <Canvas
           shadows={!isMobile && !lowPower}
           dpr={isMobile || lowPower ? [1, 1.5] : [1, 2]}
@@ -176,7 +183,14 @@ export function UniverseExperience() {
       />
 
       <OpeningPortal />
-      <UniverseHUD />
+      <UniverseHUD inStore={inStore} onEnterStore={enterStore} />
+
+      {/* SECTION C — MAIN STORE (10-section e-commerce storefront) */}
+      <div ref={storeRef} className="relative z-20">
+        {inStore && <Header />}
+        <StorefrontSections />
+      </div>
+
       <ProductInspectorModal />
     </div>
   );
