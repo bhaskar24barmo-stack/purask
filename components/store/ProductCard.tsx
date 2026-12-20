@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Eye, Heart, ShoppingBag } from "lucide-react";
+import { Camera, Eye, Heart, ShoppingBag } from "lucide-react";
 import { formatInr, type PuraskProduct } from "@/lib/catalog";
+import { isProductTryOnCompatible } from "@/features/live-fit/garments/garmentCompatibility";
 import { useUniverse } from "@/lib/universe-store";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +15,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const { setSelectedProduct, addToCart, wishlistIds, toggleWishlist } =
     useUniverse();
   const wished = wishlistIds.includes(product.id);
+  const canTryOn = isProductTryOnCompatible(product);
   const defaultColor = product.colors[0];
   const defaultSize = product.sizes.includes("M") ? "M" : product.sizes[0];
 
@@ -74,17 +76,26 @@ export function ProductCard({ product }: ProductCardProps) {
           <button
             type="button"
             onClick={() => setSelectedProduct(product)}
-            className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 border border-chrome/50 bg-obsidian/90 px-2 text-[9px] font-semibold uppercase tracking-[0.2em] text-bone backdrop-blur-sm hover:border-bone"
+            className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 border border-chrome/50 bg-obsidian/90 px-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-bone backdrop-blur-sm hover:border-bone"
           >
             <Eye className="h-3.5 w-3.5" />
-            <span>QUICK VIEW</span>
+            <span>VIEW</span>
           </button>
+          {canTryOn && (
+            <Link
+              href={`/live-fit?id=${product.id}`}
+              className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 border border-burgundy bg-obsidian/90 px-2 text-[9px] font-bold uppercase tracking-[0.18em] text-bone backdrop-blur-sm hover:bg-burgundy"
+            >
+              <Camera className="h-3.5 w-3.5" />
+              <span>TRY ON</span>
+            </Link>
+          )}
           <button
             type="button"
             onClick={() =>
               addToCart(product, defaultColor.name, defaultColor.hex, defaultSize)
             }
-            className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 bg-bone px-2 text-[9px] font-bold uppercase tracking-[0.2em] text-obsidian hover:bg-chrome"
+            className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 bg-bone px-2 text-[9px] font-bold uppercase tracking-[0.18em] text-obsidian hover:bg-chrome"
           >
             <ShoppingBag className="h-3.5 w-3.5" />
             <span>ADD</span>

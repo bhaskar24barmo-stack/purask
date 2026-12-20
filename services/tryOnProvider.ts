@@ -38,6 +38,12 @@ export function getCategoryTryOnSpec(category: PuraskProduct["category"]): Categ
         status: "EXPERIMENTAL",
         anchorNote: "Experimental hip-to-ankle overlay; requires full-body framing.",
       };
+    case "Co-ord Sets & Tracksuits":
+      return {
+        region: "full-body",
+        status: "EXPERIMENTAL",
+        anchorNote: "Experimental shoulder-to-ankle full-body alignment; requires full-body framing.",
+      };
     case "Accessories":
       return {
         region: "accessory",

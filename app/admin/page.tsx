@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Camera, Plus, Trash2 } from "lucide-react";
 import {
   PRODUCT_CATEGORIES,
   PROTOTYPE_COLORS,
@@ -9,6 +9,8 @@ import {
   type ProductCategory,
   type PuraskProduct,
 } from "@/lib/catalog";
+import { getProductTryOnMetadata } from "@/features/live-fit/garments/garmentRegistry";
+import type { TryOnCategory, TryOnMode } from "@/types/live-fit";
 import { IMAGE_REGISTRY } from "@/lib/image-registry";
 import { useUniverse, type DemoOrder } from "@/lib/universe-store";
 import { Container } from "@/components/ui/Container";
@@ -21,6 +23,7 @@ export default function AdminPage() {
   const {
     products,
     addProduct,
+    updateProduct,
     deleteProduct,
     demoOrders,
     updateOrderStatus,
@@ -37,6 +40,15 @@ export default function AdminPage() {
   const [priceInr, setPriceInr] = useState(2999);
   const [stockDemo, setStockDemo] = useState(20);
   const [imageUrl, setImageUrl] = useState<string>(IMAGE_REGISTRY.products.teeBlackModel);
+
+  // Live Fit Asset Manager state
+  const [tryOnProductId, setTryOnProductId] = useState(products[0]?.id ?? "");
+  const activeTryOnProduct =
+    products.find((p) => p.id === tryOnProductId) ?? products[0];
+  const activeTryOnMeta = activeTryOnProduct
+    ? getProductTryOnMetadata(activeTryOnProduct)
+    : null;
+  const [tryOnSavedMsg, setTryOnSavedMsg] = useState("");
 
   if (!unlocked) {
     return (
@@ -203,6 +215,120 @@ export default function AdminPage() {
                   </div>
                 ))}
               </div>
+            </div>
+
+            <div className="space-y-3 border border-industrial/30 bg-graphite/40 p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-2 font-[family-name:var(--font-condensed)] text-2xl font-bold uppercase tracking-[0.06em]">
+                  <Camera className="h-5 w-5" /> LIVE FIT ASSET MANAGER
+                </h2>
+                {tryOnSavedMsg && (
+                  <span className="text-[10px] uppercase tracking-[0.18em] text-bone">
+                    {tryOnSavedMsg}
+                  </span>
+                )}
+              </div>
+              {activeTryOnProduct && activeTryOnMeta && (
+                <div className="space-y-3 text-xs">
+                  <select
+                    value={activeTryOnProduct.id}
+                    onChange={(e) => {
+                      setTryOnProductId(e.target.value);
+                      setTryOnSavedMsg("");
+                    }}
+                    className="min-h-[40px] w-full border border-industrial/35 bg-obsidian px-3 text-xs uppercase text-bone"
+                  >
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} · {p.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <label className="flex items-center gap-2 border border-industrial/25 bg-obsidian px-3 py-2 text-[10px] uppercase">
+                      <input
+                        type="checkbox"
+                        checked={activeTryOnMeta.tryOnEnabled}
+                        onChange={(e) => {
+                          updateProduct({
+                            ...activeTryOnProduct,
+                            tryOn: { ...activeTryOnMeta, tryOnEnabled: e.target.checked },
+                          });
+                          setTryOnSavedMsg("UPDATED");
+                        }}
+                      />
+                      <span>TRY-ON ENABLED</span>
+                    </label>
+
+                    <select
+                      value={activeTryOnMeta.tryOnCategory}
+                      onChange={(e) => {
+                        updateProduct({
+                          ...activeTryOnProduct,
+                          tryOn: {
+                            ...activeTryOnMeta,
+                            tryOnCategory: e.target.value as TryOnCategory,
+                          },
+                        });
+                        setTryOnSavedMsg("UPDATED");
+                      }}
+                      className="min-h-[38px] border border-industrial/35 bg-obsidian px-2 text-[10px] uppercase text-bone"
+                    >
+                      <option value="upper_body">UPPER BODY</option>
+                      <option value="lower_body">LOWER BODY</option>
+                      <option value="full_body">FULL BODY</option>
+                      <option value="accessory">ACCESSORY</option>
+                    </select>
+
+                    <select
+                      value={activeTryOnMeta.tryOnMode}
+                      onChange={(e) => {
+                        updateProduct({
+                          ...activeTryOnProduct,
+                          tryOn: {
+                            ...activeTryOnMeta,
+                            tryOnMode: e.target.value as TryOnMode,
+                          },
+                        });
+                        setTryOnSavedMsg("UPDATED");
+                      }}
+                      className="min-h-[38px] border border-industrial/35 bg-obsidian px-2 text-[10px] uppercase text-bone"
+                    >
+                      <option value="image_2d">2D IMAGE WARP</option>
+                      <option value="model_3d">3D GLB/MESH</option>
+                      <option value="none">NONE</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <input
+                      value={activeTryOnMeta.tryOnImageUrl}
+                      onChange={(e) => {
+                        updateProduct({
+                          ...activeTryOnProduct,
+                          tryOn: { ...activeTryOnMeta, tryOnImageUrl: e.target.value },
+                        });
+                        setTryOnSavedMsg("SAVED IMAGE URL");
+                      }}
+                      placeholder="2D TRY-ON ASSET URL"
+                      className="min-h-[38px] border border-industrial/35 bg-obsidian px-3 text-[10px] text-bone"
+                    />
+                    <input
+                      value={activeTryOnMeta.tryOnModelUrl ?? ""}
+                      onChange={(e) => {
+                        updateProduct({
+                          ...activeTryOnProduct,
+                          tryOn: { ...activeTryOnMeta, tryOnModelUrl: e.target.value },
+                        });
+                        setTryOnSavedMsg("SAVED MODEL URL");
+                      }}
+                      placeholder="OPTIONAL .GLB / .GLTF URL"
+                      className="min-h-[38px] border border-industrial/35 bg-obsidian px-3 text-[10px] text-bone"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="space-y-3 border border-industrial/30 bg-graphite/40 p-5">

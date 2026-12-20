@@ -22,7 +22,9 @@ import {
   startCameraStream,
   stopCameraStream,
   type CameraFacing,
-} from "@/services/cameraService";
+} from "@/features/live-fit/camera/cameraManager";
+import { getTrackingStatusInfo } from "@/features/live-fit/tracking/trackingStatus";
+import type { TryOnStatus } from "@/types/live-fit";
 import {
   extractBodyLandmarks,
   initBodyTracking,
@@ -58,7 +60,7 @@ const SIZE_SCALE_MAP: Record<string, number> = {
 export function LiveFitExperience() {
   const router = useRouter();
   const params = useSearchParams();
-  const { products, addToCart } = useUniverse();
+  const { products, addToCart, lowPower, isMobile } = useUniverse();
 
   const upperProducts = useMemo(
     () =>
@@ -74,33 +76,54 @@ export function LiveFitExperience() {
       ),
     [products]
   );
+  const fullBodyProducts = useMemo(
+    () =>
+      products.filter(
+        (p) => getCategoryTryOnSpec(p.category).region === "full-body"
+      ),
+    [products]
+  );
 
   const initialId = params.get("id");
+  const initialColorParam = params.get("color");
+  const initialSizeParam = params.get("size") as SizeCode | null;
   const initialProduct =
     products.find((p) => p.id === initialId) ?? upperProducts[0] ?? products[0];
+  const initialRegion = getCategoryTryOnSpec(initialProduct.category).region;
 
   const [upperId, setUpperId] = useState<string>(
-    getCategoryTryOnSpec(initialProduct.category).region === "lower-body"
-      ? upperProducts[0]?.id ?? ""
-      : initialProduct.id
+    initialRegion === "upper-body" ? initialProduct.id : upperProducts[0]?.id ?? ""
   );
   const [lowerId, setLowerId] = useState<string>(
-    getCategoryTryOnSpec(initialProduct.category).region === "lower-body"
-      ? initialProduct.id
-      : ""
+    initialRegion === "lower-body" ? initialProduct.id : ""
+  );
+  const [fullBodyId, setFullBodyId] = useState<string>(
+    initialRegion === "full-body" ? initialProduct.id : ""
   );
 
-  const activeUpper: PuraskProduct | undefined =
-    products.find((p) => p.id === upperId) ?? upperProducts[0];
-  const activeLower: PuraskProduct | undefined = products.find(
-    (p) => p.id === lowerId
+  const activeFullBody: PuraskProduct | undefined = products.find(
+    (p) => p.id === fullBodyId
   );
+  const activeUpper: PuraskProduct | undefined = activeFullBody
+    ? undefined
+    : products.find((p) => p.id === upperId) ?? upperProducts[0];
+  const activeLower: PuraskProduct | undefined = activeFullBody
+    ? undefined
+    : products.find((p) => p.id === lowerId);
 
-  const primaryProduct = activeUpper ?? activeLower ?? products[0];
+  const primaryProduct = activeFullBody ?? activeUpper ?? activeLower ?? products[0];
   const primarySpec = getCategoryTryOnSpec(primaryProduct.category);
 
-  const [colorIdx, setColorIdx] = useState(0);
-  const [size, setSize] = useState<SizeCode>("M");
+  const initialColorIndex = Math.max(
+    0,
+    primaryProduct.colors.findIndex((c) => c.name === initialColorParam)
+  );
+  const [colorIdx, setColorIdx] = useState(initialColorIndex);
+  const [size, setSize] = useState<SizeCode>(
+    initialSizeParam && ["XS", "S", "M", "L", "XL"].includes(initialSizeParam)
+      ? initialSizeParam
+      : "M"
+  );
   const [scaleAdjust, setScaleAdjust] = useState(1.0);
   const [showSkeleton, setShowSkeleton] = useState(false);
   const [useBodyMask, setUseBodyMask] = useState(true);
@@ -127,8 +150,10 @@ export function LiveFitExperience() {
   const rafRef = useRef<number | null>(null);
   const upperSpriteRef = useRef<HTMLCanvasElement | null>(null);
   const lowerSpriteRef = useRef<HTMLCanvasElement | null>(null);
+  const fullBodySpriteRef = useRef<HTMLCanvasElement | null>(null);
   const upperBoxRef = useRef<SmoothedBodyQuad | null>(null);
   const lowerBoxRef = useRef<SmoothedBodyQuad | null>(null);
+  const fullBodyBoxRef = useRef<SmoothedBodyQuad | null>(null);
   const landmarkerRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["landmarker"] | null>(null);
   const segmenterRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["segmenter"] | null>(null);
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -172,10 +197,22 @@ export function LiveFitExperience() {
       lowerSpriteRef.current = null;
     }
 
+    if (activeFullBody) {
+      loadTransparentGarmentSprite(activeFullBody.tryOn?.tryOnImageUrl ?? activeFullBody.images.front)
+        .then((sprite) => {
+          if (!cancelled) fullBodySpriteRef.current = sprite;
+        })
+        .catch(() => {
+          if (!cancelled) fullBodySpriteRef.current = null;
+        });
+    } else {
+      fullBodySpriteRef.current = null;
+    }
+
     return () => {
       cancelled = true;
     };
-  }, [activeUpper, activeLower]);
+  }, [activeUpper, activeLower, activeFullBody]);
 
   const stopAll = useCallback(() => {
     if (rafRef.current) {
@@ -198,7 +235,7 @@ export function LiveFitExperience() {
       const multi = await hasMultipleVideoInputs();
       setCanSwitchCamera(multi);
 
-      const { stream, error } = await startCameraStream(mode);
+      const { stream, error } = await startCameraStream(mode, lowPower || isMobile);
       if (!stream || error) {
         setCameraError(error ?? "Camera unavailable.");
         setTrackingLoading(false);
@@ -256,7 +293,8 @@ export function LiveFitExperience() {
             const landmarker = landmarkerRef.current;
 
             let tracked = false;
-            if (landmarker && now > lastTs) {
+            const inferMinInterval = lowPower || isMobile ? 55 : 16;
+            if (landmarker && now - lastTs >= inferMinInterval) {
               lastTs = now;
               const landmarks = extractBodyLandmarks(landmarker, video, now);
 
@@ -328,33 +366,48 @@ export function LiveFitExperience() {
                   }
                 }
 
-                if (lowerSpriteRef.current) {
-                  lowerBoxRef.current = drawGarmentWarpedOnBody(
+                if (fullBodySpriteRef.current) {
+                  fullBodyBoxRef.current = drawGarmentWarpedOnBody(
                     ctx,
-                    lowerSpriteRef.current,
+                    fullBodySpriteRef.current,
                     landmarks,
-                    "lower-body",
+                    "full-body",
                     canvas.width,
                     canvas.height,
                     mirrored,
                     totalScale,
-                    lowerBoxRef.current,
+                    fullBodyBoxRef.current,
                     activeMask
                   );
-                }
-                if (upperSpriteRef.current) {
-                  upperBoxRef.current = drawGarmentWarpedOnBody(
-                    ctx,
-                    upperSpriteRef.current,
-                    landmarks,
-                    "upper-body",
-                    canvas.width,
-                    canvas.height,
-                    mirrored,
-                    totalScale,
-                    upperBoxRef.current,
-                    activeMask
-                  );
+                } else {
+                  if (lowerSpriteRef.current) {
+                    lowerBoxRef.current = drawGarmentWarpedOnBody(
+                      ctx,
+                      lowerSpriteRef.current,
+                      landmarks,
+                      "lower-body",
+                      canvas.width,
+                      canvas.height,
+                      mirrored,
+                      totalScale,
+                      lowerBoxRef.current,
+                      activeMask
+                    );
+                  }
+                  if (upperSpriteRef.current) {
+                    upperBoxRef.current = drawGarmentWarpedOnBody(
+                      ctx,
+                      upperSpriteRef.current,
+                      landmarks,
+                      "upper-body",
+                      canvas.width,
+                      canvas.height,
+                      mirrored,
+                      totalScale,
+                      upperBoxRef.current,
+                      activeMask
+                    );
+                  }
                 }
 
                 if (showSkeletonRef.current) {
@@ -378,25 +431,36 @@ export function LiveFitExperience() {
             // Always render selected garment (centered fallback if pose not locked yet)
             if (!tracked && renderModeRef.current === "warp") {
               setLowConfidence(Boolean(landmarker));
-              if (lowerSpriteRef.current) {
+              if (fullBodySpriteRef.current) {
                 drawGarmentCentered(
                   ctx,
-                  lowerSpriteRef.current,
-                  "lower-body",
+                  fullBodySpriteRef.current,
+                  "full-body",
                   canvas.width,
                   canvas.height,
                   totalScale
                 );
-              }
-              if (upperSpriteRef.current) {
-                drawGarmentCentered(
-                  ctx,
-                  upperSpriteRef.current,
-                  "upper-body",
-                  canvas.width,
-                  canvas.height,
-                  totalScale
-                );
+              } else {
+                if (lowerSpriteRef.current) {
+                  drawGarmentCentered(
+                    ctx,
+                    lowerSpriteRef.current,
+                    "lower-body",
+                    canvas.width,
+                    canvas.height,
+                    totalScale
+                  );
+                }
+                if (upperSpriteRef.current) {
+                  drawGarmentCentered(
+                    ctx,
+                    upperSpriteRef.current,
+                    "upper-body",
+                    canvas.width,
+                    canvas.height,
+                    totalScale
+                  );
+                }
               }
             }
 
@@ -426,8 +490,19 @@ export function LiveFitExperience() {
         );
       }
     },
-    [stopAll]
+    [stopAll, lowPower, isMobile]
   );
+
+  const tryOnStatus: TryOnStatus = cameraError
+    ? "CAMERA_ERROR"
+    : !cameraActive
+    ? "READY"
+    : trackingLoading
+    ? "INITIALIZING"
+    : lowConfidence
+    ? "TRACKING_LOST"
+    : "TRACKING";
+  const statusInfo = getTrackingStatusInfo(tryOnStatus);
 
   useEffect(() => {
     return () => stopAll();
@@ -468,12 +543,15 @@ export function LiveFitExperience() {
             <span
               className={cn(
                 "px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.18em]",
-                primarySpec.status === "ACTIVE"
+                tryOnStatus === "TRACKING"
                   ? "bg-bone text-obsidian"
+                  : tryOnStatus === "CAMERA_ERROR" || tryOnStatus === "TRACKING_LOST"
+                  ? "bg-burgundy text-bone"
                   : "border border-industrial/50 text-chrome"
               )}
+              title={statusInfo.hint}
             >
-              {primarySpec.status}
+              {statusInfo.label}
             </span>
           </div>
           <h1 className="font-[family-name:var(--font-condensed)] text-xl font-bold uppercase tracking-[0.1em]">
@@ -664,17 +742,18 @@ export function LiveFitExperience() {
         style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
       >
         <div className="mx-auto max-w-5xl space-y-2.5">
-          {/* Mix & Match Outfit Row */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {/* Mix & Match Outfit Row (Top + Bottom OR Full-Body Set) */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <label className="flex items-center justify-between gap-2 border border-industrial/30 bg-graphite/60 px-2.5 py-1.5 text-[10px] uppercase">
-              <span className="text-industrial">TOP (ACTIVE):</span>
+              <span className="text-industrial">TOP:</span>
               <select
-                value={upperId}
+                value={fullBodyId ? "" : upperId}
                 onChange={(e) => {
+                  setFullBodyId("");
                   setUpperId(e.target.value);
                   setColorIdx(0);
                 }}
-                className="max-w-[200px] bg-transparent text-right font-semibold text-bone focus:outline-none"
+                className="max-w-[180px] bg-transparent text-right font-semibold text-bone focus:outline-none"
               >
                 {upperProducts.map((p) => (
                   <option key={p.id} value={p.id} className="bg-obsidian">
@@ -685,16 +764,40 @@ export function LiveFitExperience() {
             </label>
 
             <label className="flex items-center justify-between gap-2 border border-industrial/30 bg-graphite/60 px-2.5 py-1.5 text-[10px] uppercase">
-              <span className="text-industrial">BOTTOM (EXP):</span>
+              <span className="text-industrial">BOTTOM:</span>
               <select
-                value={lowerId}
-                onChange={(e) => setLowerId(e.target.value)}
-                className="max-w-[200px] bg-transparent text-right font-semibold text-bone focus:outline-none"
+                value={fullBodyId ? "" : lowerId}
+                onChange={(e) => {
+                  setFullBodyId("");
+                  setLowerId(e.target.value);
+                }}
+                className="max-w-[180px] bg-transparent text-right font-semibold text-bone focus:outline-none"
               >
                 <option value="" className="bg-obsidian">
                   NONE (TOP ONLY)
                 </option>
                 {lowerProducts.map((p) => (
+                  <option key={p.id} value={p.id} className="bg-obsidian">
+                    {p.code} · {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex items-center justify-between gap-2 border border-industrial/30 bg-graphite/60 px-2.5 py-1.5 text-[10px] uppercase">
+              <span className="text-industrial">FULL SET:</span>
+              <select
+                value={fullBodyId}
+                onChange={(e) => {
+                  setFullBodyId(e.target.value);
+                  setColorIdx(0);
+                }}
+                className="max-w-[180px] bg-transparent text-right font-semibold text-bone focus:outline-none"
+              >
+                <option value="" className="bg-obsidian">
+                  SEPARATES
+                </option>
+                {fullBodyProducts.map((p) => (
                   <option key={p.id} value={p.id} className="bg-obsidian">
                     {p.code} · {p.name}
                   </option>
@@ -776,19 +879,46 @@ export function LiveFitExperience() {
                   <Sparkles className="h-3.5 w-3.5" /> CAPTURE
                 </button>
               )}
+              <div className="flex items-center gap-1 pr-2">
+                {primaryProduct.colors.slice(0, 4).map((c, idx) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    aria-label={`Color ${c.name}`}
+                    onClick={() => setColorIdx(idx)}
+                    className={cn(
+                      "h-6 w-6 cursor-pointer border",
+                      colorIdx === idx ? "border-bone ring-1 ring-bone" : "border-industrial/40"
+                    )}
+                    style={{ backgroundColor: c.hex }}
+                  />
+                ))}
+              </div>
               <button
                 type="button"
+                disabled={primaryProduct.stockDemo <= 0}
                 onClick={() => {
-                  if (activeUpper) {
-                    addToCart(activeUpper, activeColor.name, activeColor.hex, size, 1);
-                  }
-                  if (activeLower) {
-                    addToCart(activeLower, activeLower.colors[0].name, activeLower.colors[0].hex, size, 1);
+                  if (activeFullBody && activeFullBody.stockDemo > 0) {
+                    addToCart(activeFullBody, activeColor.name, activeColor.hex, size, 1);
+                  } else {
+                    if (activeUpper && activeUpper.stockDemo > 0) {
+                      addToCart(activeUpper, activeColor.name, activeColor.hex, size, 1);
+                    }
+                    if (activeLower && activeLower.stockDemo > 0) {
+                      addToCart(activeLower, activeLower.colors[0].name, activeLower.colors[0].hex, size, 1);
+                    }
                   }
                 }}
-                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 bg-bone px-4 text-[10px] font-bold uppercase tracking-[0.18em] text-obsidian hover:bg-chrome"
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 bg-bone px-4 text-[10px] font-bold uppercase tracking-[0.18em] text-obsidian hover:bg-chrome disabled:opacity-50"
               >
-                <ShoppingBag className="h-3.5 w-3.5" /> ADD OUTFIT ({formatInr((activeUpper?.priceInr ?? 0) + (activeLower?.priceInr ?? 0))})
+                <ShoppingBag className="h-3.5 w-3.5" />{" "}
+                ADD OUTFIT (
+                {formatInr(
+                  activeFullBody
+                    ? activeFullBody.priceInr
+                    : (activeUpper?.priceInr ?? 0) + (activeLower?.priceInr ?? 0)
+                )}
+                )
               </button>
             </div>
           </div>

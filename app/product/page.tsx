@@ -9,6 +9,7 @@ import { Camera, Heart, Ruler, ShieldCheck, Sliders, Truck, ZoomIn } from "lucid
 import { SizeAssistModal } from "@/components/LiveFit/SizeAssistModal";
 import { formatInr } from "@/lib/catalog";
 import { useUniverse } from "@/lib/universe-store";
+import { isProductTryOnCompatible } from "@/features/live-fit/garments/garmentCompatibility";
 import { Container } from "@/components/ui/Container";
 import { DemoBadge } from "@/components/ui/Badge";
 import { PhotoSculpture3D } from "@/components/3d/PhotoSculpture3D";
@@ -48,6 +49,7 @@ function ProductDetailContent() {
 
   const activeColor = product.colors[colorIdx] ?? product.colors[0];
   const wished = wishlistIds.includes(product.id);
+  const tryOnCompatible = isProductTryOnCompatible(product);
   const related = products.filter((p) => p.id !== product.id).slice(0, 4);
 
   return (
@@ -276,12 +278,18 @@ function ProductDetailContent() {
                 BUY NOW (SANDBOX CHECKOUT)
               </button>
               <div className="grid grid-cols-2 gap-2.5">
-                <Link
-                  href={`/live-fit?id=${product.id}`}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-burgundy bg-burgundy/20 text-[10px] font-bold uppercase tracking-[0.2em] text-bone hover:bg-burgundy"
-                >
-                  <Camera className="h-3.5 w-3.5" /> TRY ON LIVE
-                </Link>
+                {tryOnCompatible ? (
+                  <Link
+                    href={`/live-fit?id=${product.id}&color=${encodeURIComponent(activeColor.name)}&size=${encodeURIComponent(size)}`}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-burgundy bg-burgundy/20 text-[10px] font-bold uppercase tracking-[0.2em] text-bone hover:bg-burgundy"
+                  >
+                    <Camera className="h-3.5 w-3.5" /> TRY IT ON
+                  </Link>
+                ) : (
+                  <span className="inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-industrial/25 text-[10px] font-semibold uppercase tracking-[0.18em] text-industrial">
+                    <Camera className="h-3.5 w-3.5" /> TRY-ON N/A
+                  </span>
+                )}
                 <Link
                   href="/studio"
                   className="inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-industrial/40 text-[10px] font-semibold uppercase tracking-[0.2em] text-chrome hover:border-bone hover:text-bone"

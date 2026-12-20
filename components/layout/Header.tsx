@@ -18,7 +18,7 @@ const NAV_LINKS = [
   { label: "Men", href: "/shop?gender=men" },
   { label: "Women", href: "/shop?gender=women" },
   { label: "New Arrivals", href: "/shop?filter=new" },
-  { label: "Collections", href: "/shop?sort=featured" },
+  { label: "Lookbook", href: "/lookbook" },
   { label: "Customize", href: "/studio" },
   { label: "Live Fit", href: "/live-fit" },
   { label: "About", href: "/about" },

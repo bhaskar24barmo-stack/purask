@@ -1,4 +1,5 @@
 import { IMAGE_REGISTRY } from "./image-registry";
+import type { ProductTryOnMetadata } from "@/types/live-fit";
 
 export type GarmentSilhouette = "hoodie" | "tee" | "cargo" | "knit";
 
@@ -9,6 +10,7 @@ export type ProductCategory =
   | "Cargo Pants"
   | "Baggy Jeans"
   | "Sweatshirts"
+  | "Co-ord Sets & Tracksuits"
   | "Accessories"
   | "Limited Edition Drops";
 
@@ -19,6 +21,7 @@ export const PRODUCT_CATEGORIES: ProductCategory[] = [
   "Cargo Pants",
   "Baggy Jeans",
   "Sweatshirts",
+  "Co-ord Sets & Tracksuits",
   "Accessories",
   "Limited Edition Drops",
 ];
@@ -59,6 +62,7 @@ export interface PuraskProduct {
   colors: ProductColor[];
   sizes: string[];
   images: ProductGallery;
+  tryOn?: Partial<ProductTryOnMetadata>;
 }
 
 export const PROTOTYPE_COLORS: ProductColor[] = [
@@ -342,6 +346,33 @@ export const PROTOTYPE_PRODUCTS: PuraskProduct[] = [
       front: IMAGE_REGISTRY.details.starEmbroidery,
       back: IMAGE_REGISTRY.details.fleece,
       detail: IMAGE_REGISTRY.details.starEmbroidery,
+      lifestyle: IMAGE_REGISTRY.campaigns.groupLook,
+    },
+  },
+  {
+    id: "void-coord-tracksuit",
+    code: "PRK-11",
+    name: "VOID FULL-BODY CO-ORD TRACKSUIT",
+    category: "Co-ord Sets & Tracksuits",
+    gender: "unisex",
+    collection: "VOID 01",
+    silhouette: "hoodie",
+    description:
+      "Matched architectural top and wide-leg utility trouser co-ord set engineered for full-body streetwear proportions.",
+    fabricNote: "420 GSM Heavy Interlock Knit (Demo Spec)",
+    priceInr: 6899,
+    priceDisplay: "₹6,899 (DEMO)",
+    availability: "IN STOCK (DEMO)",
+    stockDemo: 16,
+    isNewArrival: true,
+    isPrototype: true,
+    colors: PROTOTYPE_COLORS,
+    sizes: ["S", "M", "L", "XL"],
+    images: {
+      main: IMAGE_REGISTRY.campaigns.darkLuxury,
+      front: IMAGE_REGISTRY.campaigns.darkLuxury,
+      back: IMAGE_REGISTRY.campaigns.portalBack,
+      detail: IMAGE_REGISTRY.details.fleece,
       lifestyle: IMAGE_REGISTRY.campaigns.groupLook,
     },
   },

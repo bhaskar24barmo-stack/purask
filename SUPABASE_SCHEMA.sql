@@ -96,3 +96,13 @@ create table if not exists public.order_items (
   quantity int not null,
   unit_price_inr int not null
 );
+
+-- Non-destructive LIVE FIT metadata columns for products
+alter table public.products add column if not exists try_on_enabled boolean default false;
+alter table public.products add column if not exists try_on_category text default 'upper_body';
+alter table public.products add column if not exists try_on_mode text default 'none';
+alter table public.products add column if not exists try_on_image_url text;
+alter table public.products add column if not exists try_on_model_url text;
+alter table public.products add column if not exists try_on_anchor_config jsonb default '{}'::jsonb;
+alter table public.products add column if not exists try_on_supported_colours text[] default '{}';
+alter table public.products add column if not exists try_on_asset_status text default 'UNAVAILABLE';

@@ -155,6 +155,31 @@ export function drawGarmentWarpedOnBody(
     const dy = rhY - lhY;
     targetAngle = Math.atan2(dy, dx);
     if (dx < 0) targetAngle += Math.PI;
+  } else if (region === "full-body") {
+    const lsX = mapX(landmarks.leftShoulder.x);
+    const lsY = mapY(landmarks.leftShoulder.y);
+    const rsX = mapX(landmarks.rightShoulder.x);
+    const rsY = mapY(landmarks.rightShoulder.y);
+    const laX = mapX(landmarks.leftAnkle.x);
+    const laY = mapY(landmarks.leftAnkle.y);
+    const raX = mapX(landmarks.rightAnkle.x);
+    const raY = mapY(landmarks.rightAnkle.y);
+
+    const shoulderSpan = Math.hypot(rsX - lsX, rsY - lsY);
+    const ankleSpan = Math.max(shoulderSpan * 0.85, Math.hypot(raX - laX, raY - laY));
+
+    targetTopCx = (lsX + rsX) * 0.5;
+    targetTopCy = (lsY + rsY) * 0.5 - shoulderSpan * 0.2;
+    targetTopW = shoulderSpan * 2.0 * scaleAdjust;
+
+    targetBotCx = (laX + raX) * 0.5;
+    targetBotCy = Math.max(targetTopCy + shoulderSpan * 2.8, (laY + raY) * 0.5);
+    targetBotW = ankleSpan * 1.85 * scaleAdjust;
+
+    const dx = rsX - lsX;
+    const dy = rsY - lsY;
+    targetAngle = Math.atan2(dy, dx);
+    if (dx < 0) targetAngle += Math.PI;
   } else {
     const lsX = mapX(landmarks.leftShoulder.x);
     const lsY = mapY(landmarks.leftShoulder.y);
