@@ -7,7 +7,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Menu, ShoppingBag, User, X } from "lucide-react";
 import { brand } from "@/config/brand.config";
 import { cn } from "@/lib/utils";
-import { Logo } from "@/components/ui/Logo";
+import { useUniverse } from "@/lib/universe-store";
+import { EmblemSvg } from "@/components/ui/EmblemSvg";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { Divider } from "@/components/ui/Divider";
 
@@ -33,8 +34,7 @@ export function Header() {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
 
-  // Placeholder cart count for Stage 1 (Stage 2 connects real cart state)
-  const cartCount = 0;
+  const { cartCount, setCartOpen } = useUniverse();
 
   useEffect(() => {
     const onScroll = () => {
@@ -101,7 +101,10 @@ export function Header() {
             aria-label={`${brand.name} Home`}
             className="flex min-h-[44px] items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bone"
           >
-            <Logo variant="wordmark" className="h-6 w-auto max-w-[155px] sm:h-7 lg:h-8 lg:max-w-none" />
+            <EmblemSvg className="h-7 w-7" />
+            <span className="ml-2 font-[family-name:var(--font-condensed)] text-lg font-bold uppercase tracking-[0.22em] text-bone">
+              {brand.name}
+            </span>
           </Link>
 
           <nav aria-label="Primary" className="hidden md:flex items-center gap-5 lg:gap-8">
@@ -132,16 +135,17 @@ export function Header() {
               <User className="h-5 w-5" strokeWidth={1.6} />
             </Link>
 
-            <Link
-              href="/cart"
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
               aria-label={`Cart (${cartCount} items)`}
-              className="relative inline-flex h-11 w-11 items-center justify-center text-chrome hover:text-bone transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bone"
+              className="relative inline-flex h-11 w-11 cursor-pointer items-center justify-center text-chrome hover:text-bone transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bone"
             >
               <ShoppingBag className="h-5 w-5" strokeWidth={1.6} />
-              <span className="absolute right-1.5 top-2 flex h-4 min-w-[16px] items-center justify-center bg-burgundy px-1 text-[9px] font-bold text-bone tabular-nums">
+              <span className="absolute right-1.5 top-2 flex h-4 min-w-[16px] items-center justify-center bg-bone px-1 text-[9px] font-bold text-obsidian tabular-nums">
                 {cartCount}
               </span>
-            </Link>
+            </button>
 
             <button
               ref={menuButtonRef}
@@ -177,8 +181,11 @@ export function Header() {
             }}
           >
             <div className="flex items-center justify-between">
-              <Link href="/" onClick={() => setMenuOpen(false)}>
-                <Logo variant="wordmark" className="h-7 w-auto" />
+              <Link href="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-2">
+                <EmblemSvg className="h-7 w-7" />
+                <span className="font-[family-name:var(--font-condensed)] text-lg font-bold uppercase tracking-[0.22em] text-bone">
+                  {brand.name}
+                </span>
               </Link>
               <button
                 type="button"
