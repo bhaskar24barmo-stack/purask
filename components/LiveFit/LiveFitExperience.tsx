@@ -64,6 +64,9 @@ export function LiveFitExperience() {
   const [jerseyNumber, setJerseyNumber] = useState("07");
   const [customPanelOpen, setCustomPanelOpen] = useState(false);
   const [sizeAssistOpen, setSizeAssistOpen] = useState(false);
+  const [showSkeleton, setShowSkeleton] = useState(true);
+  const [scaleNudge, setScaleNudge] = useState(1.0);
+  const [lightBoost, setLightBoost] = useState(0.85);
 
   // Camera & Pose Tracking State
   const [consentGiven, setConsentGiven] = useState(false);
@@ -79,6 +82,7 @@ export function LiveFitExperience() {
   const rafRef = useRef<number | null>(null);
   const fitRef = useRef<SmoothedFitTransform>(createInitialFitState());
   const glCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const skelCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const activeColor = product.colors[colorIdx] ?? product.colors[0];
 
@@ -128,6 +132,45 @@ export function LiveFitExperience() {
             if (now > lastTs) {
               lastTs = now;
               const upper = extractUpperBody(landmarker, video, now);
+              const skelCanvas = skelCanvasRef.current;
+              if (skelCanvas) {
+                const sctx = skelCanvas.getContext("2d");
+                if (sctx) {
+                  sctx.clearRect(0, 0, skelCanvas.width, skelCanvas.height);
+                  if (upper && showSkeleton) {
+                    const mapX = (nx: number) =>
+                      (mode === "user" ? 1 - nx : nx) * skelCanvas.width;
+                    const mapY = (ny: number) => ny * skelCanvas.height;
+                    const pts = [
+                      upper.leftShoulder,
+                      upper.rightShoulder,
+                      upper.rightHip,
+                      upper.leftHip,
+                      upper.leftElbow,
+                      upper.rightElbow,
+                    ];
+                    sctx.strokeStyle = "rgba(241, 240, 236, 0.55)";
+                    sctx.lineWidth = 2;
+                    sctx.beginPath();
+                    sctx.moveTo(mapX(upper.leftShoulder.x), mapY(upper.leftShoulder.y));
+                    sctx.lineTo(mapX(upper.rightShoulder.x), mapY(upper.rightShoulder.y));
+                    sctx.lineTo(mapX(upper.rightHip.x), mapY(upper.rightHip.y));
+                    sctx.lineTo(mapX(upper.leftHip.x), mapY(upper.leftHip.y));
+                    sctx.closePath();
+                    sctx.moveTo(mapX(upper.leftShoulder.x), mapY(upper.leftShoulder.y));
+                    sctx.lineTo(mapX(upper.leftElbow.x), mapY(upper.leftElbow.y));
+                    sctx.moveTo(mapX(upper.rightShoulder.x), mapY(upper.rightShoulder.y));
+                    sctx.lineTo(mapX(upper.rightElbow.x), mapY(upper.rightElbow.y));
+                    sctx.stroke();
+                    sctx.fillStyle = "#C8C8C8";
+                    pts.forEach((p) => {
+                      sctx.beginPath();
+                      sctx.arc(mapX(p.x), mapY(p.y), 4, 0, Math.PI * 2);
+                      sctx.fill();
+                    });
+                  }
+                }
+              }
               if (upper) {
                 const next = computeSmoothedFit(
                   fitRef.current,
@@ -150,7 +193,7 @@ export function LiveFitExperience() {
         );
       }
     },
-    [size, stopAll]
+    [size, stopAll, showSkeleton]
   );
 
   // Clean up camera tracks on unmount/exit
@@ -266,6 +309,18 @@ export function LiveFitExperience() {
           )}
         />
 
+        {/* Live Pose Skeleton HUD */}
+        <canvas
+          ref={skelCanvasRef}
+          width={720}
+          height={960}
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-0 z-[5] h-full w-full object-cover",
+            (!cameraActive || !showSkeleton) && "hidden"
+          )}
+        />
+
         {/* 3D Garment WebGL Overlay */}
         <div className="absolute inset-0 z-10">
           <Canvas
@@ -276,7 +331,7 @@ export function LiveFitExperience() {
               glCanvasRef.current = gl.domElement;
             }}
           >
-            <ambientLight intensity={0.75} />
+            <ambientLight intensity={lightBoost} />
             <directionalLight position={[4, 6, 4]} intensity={1.7} color="#F1F0EC" />
             <directionalLight position={[-4, -2, -2]} intensity={0.6} color="#C8C8C8" />
             <LiveFitGarment3D
@@ -286,6 +341,7 @@ export function LiveFitExperience() {
               customText={customText}
               jerseyNumber={isJersey ? jerseyNumber : ""}
               isJersey={isJersey}
+              scaleNudge={scaleNudge}
               fallbackMode={!cameraActive}
             />
             {!cameraActive && <OrbitControls enablePan={false} enableZoom={false} />}
@@ -388,6 +444,40 @@ export function LiveFitExperience() {
               placeholder="CHEST TEXT"
               className="min-h-[38px] w-full border border-industrial/40 bg-graphite px-3 text-xs uppercase text-bone"
             />
+            <div className="grid grid-cols-2 gap-3 text-[9px] uppercase tracking-[0.16em] text-chrome">
+              <label>
+                FIT SCALE ({Math.round(scaleNudge * 100)}%)
+                <input
+                  type="range"
+                  min={0.8}
+                  max={1.25}
+                  step={0.05}
+                  value={scaleNudge}
+                  onChange={(e) => setScaleNudge(Number(e.target.value))}
+                  className="w-full accent-bone"
+                />
+              </label>
+              <label>
+                LIGHTING ({lightBoost.toFixed(2)})
+                <input
+                  type="range"
+                  min={0.4}
+                  max={1.5}
+                  step={0.05}
+                  value={lightBoost}
+                  onChange={(e) => setLightBoost(Number(e.target.value))}
+                  className="w-full accent-bone"
+                />
+              </label>
+            </div>
+            <label className="flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-chrome">
+              <input
+                type="checkbox"
+                checked={showSkeleton}
+                onChange={(e) => setShowSkeleton(e.target.checked)}
+              />
+              SHOW AI TRACKING WIREFRAME
+            </label>
           </div>
         )}
       </div>

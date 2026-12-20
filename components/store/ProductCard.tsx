@@ -20,13 +20,20 @@ export function ProductCard({ product }: ProductCardProps) {
   return (
     <article className="group flex flex-col justify-between border border-industrial/25 bg-graphite/40 transition-colors hover:border-chrome/60">
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-obsidian">
-        <Link href={`/product?id=${product.id}`} className="block h-full w-full">
+        <Link href={`/product?id=${product.id}`} className="relative block h-full w-full">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={product.images.main}
             alt={product.name}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className="h-full w-full object-cover transition-all duration-500 group-hover:scale-105 group-hover:opacity-0"
+          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={product.images.lifestyle}
+            alt={`${product.name} alternate view`}
+            loading="lazy"
+            className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"
           />
         </Link>
 
@@ -39,6 +46,11 @@ export function ProductCard({ product }: ProductCardProps) {
           {product.isLimitedDrop && (
             <span className="bg-burgundy px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.22em] text-bone">
               LIMITED
+            </span>
+          )}
+          {product.stockDemo <= 15 && (
+            <span className="bg-obsidian/90 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-chrome">
+              ONLY {product.stockDemo} LEFT (DEMO)
             </span>
           )}
         </div>

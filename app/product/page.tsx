@@ -43,6 +43,8 @@ function ProductDetailContent() {
   );
   const [qty, setQty] = useState(1);
   const [sizeAssistOpen, setSizeAssistOpen] = useState(false);
+  const [pinInput, setPinInput] = useState("");
+  const [pinStatus, setPinStatus] = useState("");
 
   const activeColor = product.colors[colorIdx] ?? product.colors[0];
   const wished = wishlistIds.includes(product.id);
@@ -289,7 +291,43 @@ function ProductDetailContent() {
               </div>
             </div>
 
-            <div className="space-y-2 border-t border-industrial/25 pt-4 text-xs text-chrome">
+            <div className="space-y-3 border-t border-industrial/25 pt-4 text-xs text-chrome">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const clean = pinInput.trim();
+                  if (/^\d{6}$/.test(clean)) {
+                    setPinStatus(`Estimated dispatch in 24h to PIN ${clean} (3–5 days, Demo).`);
+                  } else {
+                    setPinStatus("Enter a valid 6-digit Indian PIN code.");
+                  }
+                }}
+                className="flex border border-industrial/35 bg-graphite/50"
+              >
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  placeholder="CHECK DELIVERY PIN (6 DIGITS)"
+                  className="min-h-[38px] flex-1 bg-transparent px-3 text-[10px] uppercase tracking-[0.18em] text-bone placeholder:text-industrial focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="border-l border-industrial/35 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-bone hover:bg-bone hover:text-obsidian"
+                >
+                  CHECK
+                </button>
+              </form>
+              {pinStatus && <p className="text-[11px] text-bone">{pinStatus}</p>}
+
+              <div className="grid grid-cols-2 gap-2 border border-industrial/25 bg-graphite/35 p-3 text-[10px] uppercase tracking-[0.16em]">
+                <div><span className="text-industrial">FABRIC:</span> {product.fabricNote}</div>
+                <div><span className="text-industrial">COLLECTION:</span> {product.collection}</div>
+                <div><span className="text-industrial">FIT:</span> BOXY STREETWEAR</div>
+                <div><span className="text-industrial">EXCHANGE:</span> 7-DAY EASY (DEMO)</div>
+              </div>
+
               <p className="flex items-center gap-2">
                 <Truck className="h-4 w-4 text-industrial" />
                 Free shipping across India on orders over ₹4,999 (₹199 flat below).

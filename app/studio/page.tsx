@@ -23,7 +23,8 @@ import {
 import { Container } from "@/components/ui/Container";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { DemoBadge } from "@/components/ui/Badge";
-import { GarmentSculpture3D } from "@/components/3d/GarmentSculpture3D";
+import { LiveFitGarment3D } from "@/components/LiveFit/LiveFitGarment3D";
+import { createInitialFitState } from "@/services/garmentFittingService";
 import { cn } from "@/lib/utils";
 
 const GARMENT_OPTIONS: Array<{
@@ -285,13 +286,20 @@ export default function StudioPage() {
               {viewMode === "3d" ? (
                 <Canvas camera={{ position: [0, 0.3, 3.2], fov: 40 }} dpr={[1, 1.5]}>
                   <color attach="background" args={["#0e0e0e"]} />
-                  <ambientLight intensity={0.65} />
+                  <ambientLight intensity={0.75} />
                   <directionalLight position={[4, 6, 4]} intensity={1.8} color="#F1F0EC" />
-                  <GarmentSculpture3D
+                  <LiveFitGarment3D
                     silhouette={garment.silhouette}
                     colorHex={color.hex}
-                    scale={1.15}
-                    showPedestal={false}
+                    fit={createInitialFitState()}
+                    customText={
+                      layers.find((l) => l.type === "text")?.content ?? "PURASK"
+                    }
+                    jerseyNumber={
+                      layers.find((l) => l.type === "text" && /^\d{1,3}$/.test(l.content))?.content ?? ""
+                    }
+                    isJersey={layers.some((l) => l.id.startsWith("jrs_"))}
+                    fallbackMode
                   />
                   <OrbitControls enablePan={false} />
                 </Canvas>
@@ -623,6 +631,22 @@ export default function StudioPage() {
                   <ShoppingBag className="h-3.5 w-3.5" /> ADD ({formatInr(garment.priceInr)})
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const cfg = buildConfig();
+                  const blob = new Blob([JSON.stringify(cfg, null, 2)], {
+                    type: "application/json",
+                  });
+                  const a = document.createElement("a");
+                  a.href = URL.createObjectURL(blob);
+                  a.download = `${cfg.name.toLowerCase().replace(/\s+/g, "-")}.json`;
+                  a.click();
+                }}
+                className="min-h-[40px] w-full cursor-pointer border border-industrial/35 text-[10px] font-semibold uppercase tracking-[0.2em] text-industrial hover:border-chrome hover:text-bone"
+              >
+                EXPORT PRODUCTION JSON SPEC
+              </button>
               <Link
                 href="/live-fit"
                 className="flex min-h-[42px] w-full items-center justify-center border border-industrial/40 text-[10px] font-semibold uppercase tracking-[0.22em] text-chrome hover:border-bone hover:text-bone"

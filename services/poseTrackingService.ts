@@ -3,6 +3,8 @@ import { FilesetResolver, PoseLandmarker, type NormalizedLandmark } from "@media
 export interface UpperBodyLandmarks {
   leftShoulder: NormalizedLandmark;
   rightShoulder: NormalizedLandmark;
+  leftElbow: NormalizedLandmark;
+  rightElbow: NormalizedLandmark;
   leftHip: NormalizedLandmark;
   rightHip: NormalizedLandmark;
   confidence: number;
@@ -55,6 +57,8 @@ export function extractUpperBody(
 
   const leftShoulder = pose[11];
   const rightShoulder = pose[12];
+  const leftElbow = pose[13];
+  const rightElbow = pose[14];
   const leftHip = pose[23];
   const rightHip = pose[24];
 
@@ -69,6 +73,8 @@ export function extractUpperBody(
   return {
     leftShoulder,
     rightShoulder,
+    leftElbow,
+    rightElbow,
     leftHip,
     rightHip,
     confidence,
