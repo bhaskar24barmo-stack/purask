@@ -39,7 +39,7 @@ export function PlaceholderPage({
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-industrial">
-              STATUS: COMING IN {stage} — {brand.name}
+              STATUS: {stage.startsWith("STAGE") ? `COMING IN ${stage}` : stage} — {brand.name}
             </p>
             <Button href="/" variant="outline" size="sm">
               BACK TO HOME

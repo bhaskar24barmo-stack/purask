@@ -101,10 +101,10 @@ export function Header() {
             aria-label={`${brand.name} Home`}
             className="flex min-h-[44px] items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bone"
           >
-            <Logo variant="wordmark" className="h-7 w-auto sm:h-8" />
+            <Logo variant="wordmark" className="h-6 w-auto max-w-[155px] sm:h-7 lg:h-8 lg:max-w-none" />
           </Link>
 
-          <nav aria-label="Primary" className="hidden md:flex items-center gap-8">
+          <nav aria-label="Primary" className="hidden md:flex items-center gap-5 lg:gap-8">
             {NAV_LINKS.map((item) => {
               const active = pathname === item.href;
               return (
