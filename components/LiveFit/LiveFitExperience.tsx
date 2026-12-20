@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Canvas } from "@react-three/fiber";
 import {
   Camera,
   CameraOff,
@@ -27,15 +28,21 @@ import {
   initBodyTracking,
 } from "@/services/poseTrackingService";
 import {
+  computeSmoothedFit,
+  createInitialFitState,
+  type SmoothedFitTransform,
+} from "@/services/garmentFittingService";
+import {
   getCategoryTryOnSpec,
   LOCAL_MEDIAPIPE_ADAPTER,
 } from "@/services/tryOnProvider";
 import {
   drawGarmentCentered,
-  drawGarmentOnBody,
+  drawGarmentWarpedOnBody,
   loadTransparentGarmentSprite,
-  type SmoothedPoseBox,
+  type SmoothedBodyQuad,
 } from "./GarmentCanvasEngine";
+import { LiveFitGarment3D } from "./LiveFitGarment3D";
 import { SizeAssistModal } from "./SizeAssistModal";
 import type { SizeCode } from "@/data/sizeCharts";
 import { cn } from "@/lib/utils";
@@ -96,6 +103,9 @@ export function LiveFitExperience() {
   const [size, setSize] = useState<SizeCode>("M");
   const [scaleAdjust, setScaleAdjust] = useState(1.0);
   const [showSkeleton, setShowSkeleton] = useState(false);
+  const [useBodyMask, setUseBodyMask] = useState(true);
+  const [renderMode, setRenderMode] = useState<"warp" | "3d">("warp");
+  const [fitTransform, setFitTransform] = useState<SmoothedFitTransform>(createInitialFitState);
   const [sizeAssistOpen, setSizeAssistOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -117,18 +127,25 @@ export function LiveFitExperience() {
   const rafRef = useRef<number | null>(null);
   const upperSpriteRef = useRef<HTMLCanvasElement | null>(null);
   const lowerSpriteRef = useRef<HTMLCanvasElement | null>(null);
-  const upperBoxRef = useRef<SmoothedPoseBox | null>(null);
-  const lowerBoxRef = useRef<SmoothedPoseBox | null>(null);
+  const upperBoxRef = useRef<SmoothedBodyQuad | null>(null);
+  const lowerBoxRef = useRef<SmoothedBodyQuad | null>(null);
   const landmarkerRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["landmarker"] | null>(null);
+  const segmenterRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["segmenter"] | null>(null);
+  const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const scaleAdjustRef = useRef(scaleAdjust);
   const sizeRef = useRef(size);
   const showSkeletonRef = useRef(showSkeleton);
+  const useBodyMaskRef = useRef(useBodyMask);
+  const renderModeRef = useRef(renderMode);
+  const fitRef = useRef<SmoothedFitTransform>(createInitialFitState());
 
   useEffect(() => {
     scaleAdjustRef.current = scaleAdjust;
     sizeRef.current = size;
     showSkeletonRef.current = showSkeleton;
-  }, [scaleAdjust, size, showSkeleton]);
+    useBodyMaskRef.current = useBodyMask;
+    renderModeRef.current = renderMode;
+  }, [scaleAdjust, size, showSkeleton, useBodyMask, renderMode]);
 
   const activeColor = primaryProduct.colors[colorIdx] ?? primaryProduct.colors[0];
 
@@ -247,8 +264,72 @@ export function LiveFitExperience() {
                 tracked = true;
                 setLowConfidence(false);
 
+                fitRef.current = computeSmoothedFit(
+                  fitRef.current,
+                  landmarks,
+                  mirrored,
+                  totalScale
+                );
+                if (renderModeRef.current === "3d") {
+                  setFitTransform(fitRef.current);
+                } else {
+
+                // Optional MediaPipe ImageSegmenter person-silhouette mask
+                let activeMask: HTMLCanvasElement | null = null;
+                const seg = segmenterRef.current;
+                if (seg && useBodyMaskRef.current) {
+                  try {
+                    const segRes = seg.segmentForVideo(video, now);
+                    const mask = segRes.categoryMask;
+                    if (mask) {
+                      const mw = mask.width;
+                      const mh = mask.height;
+                      const mData = mask.getAsUint8Array();
+                      if (!maskCanvasRef.current) {
+                        maskCanvasRef.current = document.createElement("canvas");
+                      }
+                      const mc = maskCanvasRef.current;
+                      if (mc.width !== mw || mc.height !== mh) {
+                        mc.width = mw;
+                        mc.height = mh;
+                      }
+                      const mctx = mc.getContext("2d");
+                      if (mctx) {
+                        const imgData = mctx.createImageData(mw, mh);
+                        const out = imgData.data;
+                        for (let p = 0; p < mData.length; p++) {
+                          const isPerson = mData[p] > 0;
+                          const o = p * 4;
+                          out[o] = 255;
+                          out[o + 1] = 255;
+                          out[o + 2] = 255;
+                          out[o + 3] = isPerson ? 255 : 0;
+                        }
+                        mctx.putImageData(imgData, 0, 0);
+                        if (mirrored) {
+                          const flipped = document.createElement("canvas");
+                          flipped.width = mw;
+                          flipped.height = mh;
+                          const fctx = flipped.getContext("2d");
+                          if (fctx) {
+                            fctx.translate(mw, 0);
+                            fctx.scale(-1, 1);
+                            fctx.drawImage(mc, 0, 0);
+                            activeMask = flipped;
+                          }
+                        } else {
+                          activeMask = mc;
+                        }
+                      }
+                      mask.close();
+                    }
+                  } catch {
+                    activeMask = null;
+                  }
+                }
+
                 if (lowerSpriteRef.current) {
-                  lowerBoxRef.current = drawGarmentOnBody(
+                  lowerBoxRef.current = drawGarmentWarpedOnBody(
                     ctx,
                     lowerSpriteRef.current,
                     landmarks,
@@ -257,11 +338,12 @@ export function LiveFitExperience() {
                     canvas.height,
                     mirrored,
                     totalScale,
-                    lowerBoxRef.current
+                    lowerBoxRef.current,
+                    activeMask
                   );
                 }
                 if (upperSpriteRef.current) {
-                  upperBoxRef.current = drawGarmentOnBody(
+                  upperBoxRef.current = drawGarmentWarpedOnBody(
                     ctx,
                     upperSpriteRef.current,
                     landmarks,
@@ -270,7 +352,8 @@ export function LiveFitExperience() {
                     canvas.height,
                     mirrored,
                     totalScale,
-                    upperBoxRef.current
+                    upperBoxRef.current,
+                    activeMask
                   );
                 }
 
@@ -286,13 +369,14 @@ export function LiveFitExperience() {
                   ctx.lineTo(mapX(landmarks.rightHip.x), mapY(landmarks.rightHip.y));
                   ctx.lineTo(mapX(landmarks.leftHip.x), mapY(landmarks.leftHip.y));
                   ctx.closePath();
-                  ctx.stroke();
+                    ctx.stroke();
+                  }
                 }
               }
             }
 
             // Always render selected garment (centered fallback if pose not locked yet)
-            if (!tracked) {
+            if (!tracked && renderModeRef.current === "warp") {
               setLowConfidence(Boolean(landmarker));
               if (lowerSpriteRef.current) {
                 drawGarmentCentered(
@@ -330,8 +414,9 @@ export function LiveFitExperience() {
       rafRef.current = requestAnimationFrame(renderLoop);
 
       try {
-        const { landmarker, delegate } = await initBodyTracking();
+        const { landmarker, segmenter, delegate } = await initBodyTracking();
         landmarkerRef.current = landmarker;
+        segmenterRef.current = segmenter;
         setDelegateMode(delegate);
         setTrackingLoading(false);
       } catch {
@@ -467,6 +552,27 @@ export function LiveFitExperience() {
             !cameraActive && "hidden"
           )}
         />
+
+        {cameraActive && renderMode === "3d" && (
+          <div className="pointer-events-none absolute inset-0 z-15">
+            <Canvas
+              camera={{ position: [0, 0, 3.2], fov: 42 }}
+              gl={{ alpha: true, antialias: true }}
+              dpr={[1, 1.5]}
+            >
+              <ambientLight intensity={0.85} />
+              <directionalLight position={[3, 5, 4]} intensity={1.6} color="#F1F0EC" />
+              <LiveFitGarment3D
+                silhouette={primaryProduct.silhouette}
+                colorHex={activeColor.hex}
+                fit={fitTransform}
+                customText={primaryProduct.code}
+                scaleNudge={scaleAdjust}
+                fallbackMode={lowConfidence || !fitTransform.confidence}
+              />
+            </Canvas>
+          </div>
+        )}
 
         {!cameraActive && (
           /* Clean 2D Product Fallback when camera is off or denied */
@@ -634,6 +740,21 @@ export function LiveFitExperience() {
                   onChange={(e) => setScaleAdjust(Number(e.target.value))}
                   className="w-20 accent-bone"
                 />
+              </label>
+              <button
+                type="button"
+                onClick={() => setRenderMode((m) => (m === "warp" ? "3d" : "warp"))}
+                className="inline-flex h-8 cursor-pointer items-center border border-chrome/40 px-2.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-bone hover:border-bone"
+              >
+                {renderMode === "warp" ? "MODE: BODY-WARP" : "MODE: 3D MESH"}
+              </button>
+              <label className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={useBodyMask}
+                  onChange={(e) => setUseBodyMask(e.target.checked)}
+                />
+                <span>BODY FIT MASK</span>
               </label>
               <label className="flex items-center gap-1">
                 <input

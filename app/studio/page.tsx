@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { Canvas } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
 import {
   RotateCcw,
   Save,
@@ -21,6 +23,8 @@ import {
 import { Container } from "@/components/ui/Container";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 import { DemoBadge } from "@/components/ui/Badge";
+import { LiveFitGarment3D } from "@/components/LiveFit/LiveFitGarment3D";
+import { createInitialFitState } from "@/services/garmentFittingService";
 import { cn } from "@/lib/utils";
 
 const GARMENT_OPTIONS: Array<{
@@ -47,6 +51,7 @@ export default function StudioPage() {
   const [colorIdx, setColorIdx] = useState(0);
   const [size, setSize] = useState("L");
   const [side, setSide] = useState<"front" | "back">("front");
+  const [viewMode, setViewMode] = useState<"2d" | "3d">("2d");
   const [zoom, setZoom] = useState(1);
   const [designName, setDesignName] = useState("VOID CUSTOM 01");
   const [layers, setLayers] = useState<CustomDesignLayer[]>([
@@ -232,6 +237,13 @@ export default function StudioPage() {
                 >
                   BACK
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode((v) => (v === "2d" ? "3d" : "2d"))}
+                  className="min-h-[36px] cursor-pointer border border-chrome/40 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-bone"
+                >
+                  {viewMode === "2d" ? "SWITCH TO 3D VIEW" : "SWITCH TO 2D EDITOR"}
+                </button>
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -271,86 +283,108 @@ export default function StudioPage() {
               ref={stageRef}
               className="relative flex h-[480px] w-full items-center justify-center overflow-hidden border border-industrial/30 bg-[#0d0d0d] sm:h-[560px]"
             >
-              <div
-                className="relative flex h-[420px] w-[320px] items-center justify-center transition-transform duration-150 select-none"
-                style={{ transform: `scale(${zoom})` }}
-                onClick={(e) => {
-                  if (!selectedLayerId || !stageRef.current) return;
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const x = Math.min(88, Math.max(12, ((e.clientX - rect.left) / rect.width) * 100));
-                  const y = Math.min(88, Math.max(15, ((e.clientY - rect.top) / rect.height) * 100));
-                  updateLayer(selectedLayerId, { x: Math.round(x), y: Math.round(y) });
-                }}
-              >
-                {/* Garment Base SVG Silhouette */}
-                <svg viewBox="0 0 320 420" className="h-full w-full drop-shadow-2xl">
-                  <path
-                    d={
-                      garment.silhouette === "hoodie"
-                        ? "M110 40 Q160 15 210 40 L295 110 L265 160 L235 135 L235 390 L85 390 L85 135 L55 160 L25 110 Z"
-                        : "M115 48 Q160 72 205 48 L295 110 L260 165 L235 140 L235 390 L85 390 L85 140 L60 165 L25 110 Z"
+              {viewMode === "3d" ? (
+                <Canvas camera={{ position: [0, 0.3, 3.2], fov: 40 }} dpr={[1, 1.5]}>
+                  <color attach="background" args={["#0e0e0e"]} />
+                  <ambientLight intensity={0.75} />
+                  <directionalLight position={[4, 6, 4]} intensity={1.8} color="#F1F0EC" />
+                  <LiveFitGarment3D
+                    silhouette={garment.silhouette}
+                    colorHex={color.hex}
+                    fit={createInitialFitState()}
+                    customText={
+                      layers.find((l) => l.type === "text")?.content ?? "PURASK"
                     }
-                    fill={color.hex}
-                    stroke="#6E6E6E"
-                    strokeWidth="2"
+                    jerseyNumber={
+                      layers.find((l) => l.type === "text" && /^\d{1,3}$/.test(l.content))?.content ?? ""
+                    }
+                    isJersey={layers.some((l) => l.id.startsWith("jrs_"))}
+                    fallbackMode
                   />
-                  <rect
-                    x="98"
-                    y="105"
-                    width="124"
-                    height="190"
-                    fill="none"
-                    stroke="#C8C8C8"
-                    strokeOpacity="0.28"
-                    strokeDasharray="4 4"
-                  />
-                </svg>
+                  <OrbitControls enablePan={false} />
+                </Canvas>
+              ) : (
+                <div
+                  className="relative flex h-[420px] w-[320px] items-center justify-center transition-transform duration-150 select-none"
+                  style={{ transform: `scale(${zoom})` }}
+                  onClick={(e) => {
+                    if (!selectedLayerId || !stageRef.current) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const x = Math.min(88, Math.max(12, ((e.clientX - rect.left) / rect.width) * 100));
+                    const y = Math.min(88, Math.max(15, ((e.clientY - rect.top) / rect.height) * 100));
+                    updateLayer(selectedLayerId, { x: Math.round(x), y: Math.round(y) });
+                  }}
+                >
+                  {/* Garment Base SVG Silhouette */}
+                  <svg viewBox="0 0 320 420" className="h-full w-full drop-shadow-2xl">
+                    <path
+                      d={
+                        garment.silhouette === "hoodie"
+                          ? "M110 40 Q160 15 210 40 L295 110 L265 160 L235 135 L235 390 L85 390 L85 135 L55 160 L25 110 Z"
+                          : "M115 48 Q160 72 205 48 L295 110 L260 165 L235 140 L235 390 L85 390 L85 140 L60 165 L25 110 Z"
+                      }
+                      fill={color.hex}
+                      stroke="#6E6E6E"
+                      strokeWidth="2"
+                    />
+                    <rect
+                      x="98"
+                      y="105"
+                      width="124"
+                      height="190"
+                      fill="none"
+                      stroke="#C8C8C8"
+                      strokeOpacity="0.28"
+                      strokeDasharray="4 4"
+                    />
+                  </svg>
 
-                {sideLayers.map((layer) => {
-                  const isSel = layer.id === selectedLayerId;
-                  return (
-                    <div
-                      key={layer.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedLayerId(layer.id);
-                      }}
-                      className={cn(
-                        "absolute cursor-move px-1.5 py-0.5",
-                        isSel && "outline-1 outline-dashed outline-bone"
-                      )}
-                      style={{
-                        left: `${layer.x}%`,
-                        top: `${layer.y}%`,
-                        transform: `translate(-50%, -50%) scale(${layer.scale}) rotate(${layer.rotation}deg)`,
-                      }}
-                    >
-                      {layer.type === "text" ? (
-                        <span
-                          className="whitespace-nowrap font-bold uppercase tracking-[0.14em]"
-                          style={{
-                            color: layer.color ?? "#F1F0EC",
-                            fontFamily: layer.font ?? "Oswald",
-                            fontSize: "15px",
-                          }}
-                        >
-                          {layer.content}
-                        </span>
-                      ) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={layer.content}
-                          alt="Custom graphic"
-                          className="h-16 w-16 object-contain mix-blend-screen"
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                  {sideLayers.map((layer) => {
+                    const isSel = layer.id === selectedLayerId;
+                    return (
+                      <div
+                        key={layer.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedLayerId(layer.id);
+                        }}
+                        className={cn(
+                          "absolute cursor-move px-1.5 py-0.5",
+                          isSel && "outline-1 outline-dashed outline-bone"
+                        )}
+                        style={{
+                          left: `${layer.x}%`,
+                          top: `${layer.y}%`,
+                          transform: `translate(-50%, -50%) scale(${layer.scale}) rotate(${layer.rotation}deg)`,
+                        }}
+                      >
+                        {layer.type === "text" ? (
+                          <span
+                            className="whitespace-nowrap font-bold uppercase tracking-[0.14em]"
+                            style={{
+                              color: layer.color ?? "#F1F0EC",
+                              fontFamily: layer.font ?? "Oswald",
+                              fontSize: "15px",
+                            }}
+                          >
+                            {layer.content}
+                          </span>
+                        ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={layer.content}
+                            alt="Custom graphic"
+                            className="h-16 w-16 object-contain mix-blend-screen"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               <div className="pointer-events-none absolute bottom-3 left-4 right-4 flex justify-between text-[9px] uppercase tracking-[0.24em] text-industrial">
-                <span>CLICK STAGE TO REPOSITION SELECTED LAYER</span>
+                <span>{viewMode === "2d" ? "CLICK STAGE TO REPOSITION SELECTED LAYER" : "DRAG TO ROTATE 3D SILHOUETTE"}</span>
                 <span>{side.toUpperCase()} VIEW</span>
               </div>
             </div>

@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Canvas } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
 import { Camera, X } from "lucide-react";
+import { PhotoSculpture3D } from "@/components/3d/PhotoSculpture3D";
 import { useUniverse } from "@/lib/universe-store";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +13,7 @@ export function ProductInspectorModal() {
   const { selectedProduct, setSelectedProduct, addToCart } = useUniverse();
   const [colorIdx, setColorIdx] = useState(0);
   const [size, setSize] = useState("M");
-  const [angleIdx, setAngleIdx] = useState(0);
+  const [angleIdx, setAngleIdx] = useState<number | "3d">(0);
 
   useEffect(() => {
     if (!selectedProduct) return;
@@ -53,17 +56,32 @@ export function ProductInspectorModal() {
           <X className="h-5 w-5" />
         </button>
 
-        {/* Multi-angle Product Gallery */}
+        {/* Multi-angle Product Gallery + 3D View */}
         <div className="flex flex-col border-b border-industrial/25 bg-graphite md:col-span-6 md:border-b-0 md:border-r">
           <div className="relative aspect-[4/5] w-full overflow-hidden">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={angles[angleIdx]?.src ?? selectedProduct.images.main}
-              alt={selectedProduct.name}
-              className="h-full w-full object-cover"
-            />
+            {angleIdx === "3d" ? (
+              <Canvas camera={{ position: [0, 0.3, 3.2], fov: 40 }} dpr={[1, 1.5]}>
+                <color attach="background" args={["#121212"]} />
+                <ambientLight intensity={0.65} />
+                <directionalLight position={[4, 6, 4]} intensity={1.8} color="#F1F0EC" />
+                <PhotoSculpture3D
+                  frontUrl={selectedProduct.images.main}
+                  backUrl={selectedProduct.images.back}
+                  scale={1.1}
+                  showPedestal={false}
+                />
+                <OrbitControls enableZoom={false} enablePan={false} />
+              </Canvas>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={angles[angleIdx]?.src ?? selectedProduct.images.main}
+                alt={selectedProduct.name}
+                className="h-full w-full object-cover"
+              />
+            )}
           </div>
-          <div className="grid grid-cols-4 gap-1 p-2">
+          <div className="grid grid-cols-5 gap-1 p-2">
             {angles.map((a, idx) => (
               <button
                 key={a.label}
@@ -79,6 +97,18 @@ export function ProductInspectorModal() {
                 {a.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setAngleIdx("3d")}
+              className={cn(
+                "cursor-pointer border py-1.5 text-[9px] font-semibold uppercase tracking-[0.2em]",
+                angleIdx === "3d"
+                  ? "border-bone bg-bone text-obsidian"
+                  : "border-industrial/30 text-chrome"
+              )}
+            >
+              3D
+            </button>
           </div>
         </div>
 

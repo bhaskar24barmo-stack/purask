@@ -3,12 +3,15 @@
 import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Canvas } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
 import { Camera, Heart, Ruler, ShieldCheck, Sliders, Truck, ZoomIn } from "lucide-react";
 import { SizeAssistModal } from "@/components/LiveFit/SizeAssistModal";
 import { formatInr } from "@/lib/catalog";
 import { useUniverse } from "@/lib/universe-store";
 import { Container } from "@/components/ui/Container";
 import { DemoBadge } from "@/components/ui/Badge";
+import { PhotoSculpture3D } from "@/components/3d/PhotoSculpture3D";
 import { ProductCard } from "@/components/store/ProductCard";
 import { ProductInspectorModal } from "@/components/universe/ProductInspectorModal";
 import { cn } from "@/lib/utils";
@@ -32,7 +35,7 @@ function ProductDetailContent() {
     { label: "LIFESTYLE", src: product.images.lifestyle },
   ];
 
-  const [activeMedia, setActiveMedia] = useState<number>(0);
+  const [activeMedia, setActiveMedia] = useState<number | "3d">(0);
   const [zoomed, setZoomed] = useState(false);
   const [colorIdx, setColorIdx] = useState(0);
   const [size, setSize] = useState(
@@ -59,32 +62,47 @@ function ProductDetailContent() {
         </div>
 
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-          {/* Gallery */}
+          {/* Gallery + 3D Toggle */}
           <div className="space-y-3 lg:col-span-7">
             <div className="relative aspect-[4/5] w-full overflow-hidden border border-industrial/30 bg-graphite">
-              <button
-                type="button"
-                onClick={() => setZoomed((z) => !z)}
-                aria-label="Toggle image zoom"
-                className="relative h-full w-full cursor-zoom-in overflow-hidden"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={gallery[activeMedia]?.src ?? product.images.main}
-                  alt={`${product.name} ${gallery[activeMedia]?.label ?? ""}`}
-                  className={cn(
-                    "h-full w-full object-cover transition-transform duration-300",
-                    zoomed ? "scale-150 cursor-zoom-out" : "scale-100"
-                  )}
-                />
-                <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 bg-obsidian/80 px-2.5 py-1 text-[9px] uppercase tracking-[0.22em] text-chrome">
-                  <ZoomIn className="h-3.5 w-3.5" />
-                  {zoomed ? "RESET ZOOM" : "CLICK TO ZOOM"}
-                </span>
-              </button>
+              {activeMedia === "3d" ? (
+                <Canvas camera={{ position: [0, 0.3, 3.2], fov: 40 }} dpr={[1, 1.5]}>
+                  <color attach="background" args={["#121212"]} />
+                  <ambientLight intensity={0.65} />
+                  <directionalLight position={[4, 6, 4]} intensity={1.8} color="#F1F0EC" />
+                  <PhotoSculpture3D
+                    frontUrl={product.images.main}
+                    backUrl={product.images.back}
+                    scale={1.1}
+                    showPedestal={false}
+                  />
+                  <OrbitControls enableZoom={false} enablePan={false} />
+                </Canvas>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setZoomed((z) => !z)}
+                  aria-label="Toggle image zoom"
+                  className="relative h-full w-full cursor-zoom-in overflow-hidden"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={gallery[activeMedia]?.src ?? product.images.main}
+                    alt={`${product.name} ${gallery[activeMedia]?.label ?? ""}`}
+                    className={cn(
+                      "h-full w-full object-cover transition-transform duration-300",
+                      zoomed ? "scale-150 cursor-zoom-out" : "scale-100"
+                    )}
+                  />
+                  <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 bg-obsidian/80 px-2.5 py-1 text-[9px] uppercase tracking-[0.22em] text-chrome">
+                    <ZoomIn className="h-3.5 w-3.5" />
+                    {zoomed ? "RESET ZOOM" : "CLICK TO ZOOM"}
+                  </span>
+                </button>
+              )}
             </div>
 
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-6 gap-2">
               {gallery.map((g, idx) => (
                 <button
                   key={g.label}
@@ -104,6 +122,18 @@ function ProductDetailContent() {
                   <img src={g.src} alt={g.label} className="h-full w-full object-cover" />
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => setActiveMedia("3d")}
+                className={cn(
+                  "flex aspect-square cursor-pointer items-center justify-center border bg-obsidian text-[10px] font-bold uppercase tracking-[0.22em]",
+                  activeMedia === "3d"
+                    ? "border-bone text-bone"
+                    : "border-industrial/30 text-chrome hover:border-chrome"
+                )}
+              >
+                3D VIEW
+              </button>
             </div>
           </div>
 
