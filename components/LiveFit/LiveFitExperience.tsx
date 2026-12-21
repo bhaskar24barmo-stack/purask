@@ -37,6 +37,9 @@ import {
 import {
   getCategoryTryOnSpec,
   LOCAL_MEDIAPIPE_ADAPTER,
+  mapRegionToFashnCategory,
+  pollAiVirtualTryOn,
+  runAiVirtualTryOn,
 } from "@/services/tryOnProvider";
 import {
   drawBodySkeleton,
@@ -147,6 +150,9 @@ export function LiveFitExperience() {
   const [fps, setFps] = useState(0);
   const [inferFps, setInferFps] = useState(0);
   const [lowConfidence, setLowConfidence] = useState(false);
+  const [aiStatus, setAiStatus] = useState<"IDLE" | "PROCESSING" | "DONE" | "ERROR">("IDLE");
+  const [aiResultUrl, setAiResultUrl] = useState<string | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [debugTelemetry, setDebugTelemetry] = useState({
     confidence: 0,
     ls: "—",
@@ -536,6 +542,85 @@ export function LiveFitExperience() {
     link.download = `purask-tryon-${primaryProduct.code}.png`;
     link.href = canvas.toDataURL("image/png");
     link.click();
+  };
+
+  const handleGenerateAiFit = async () => {
+    const video = videoRef.current;
+    if (!video || !cameraActive || video.videoWidth === 0) return;
+
+    setAiStatus("PROCESSING");
+    setAiError(null);
+
+    try {
+      // Capture clean raw person frame (no overlay)
+      const snap = document.createElement("canvas");
+      snap.width = video.videoWidth;
+      snap.height = video.videoHeight;
+      const sctx = snap.getContext("2d");
+      if (!sctx) throw new Error("Canvas context unavailable.");
+      if (facing === "user") {
+        sctx.translate(snap.width, 0);
+        sctx.scale(-1, 1);
+      }
+      sctx.drawImage(video, 0, 0, snap.width, snap.height);
+      const modelImage = snap.toDataURL("image/jpeg", 0.9);
+
+      const rawGarment =
+        primaryProduct.tryOn?.tryOnImageUrl ?? primaryProduct.images.front;
+      const garmentImage = rawGarment.startsWith("http")
+        ? rawGarment
+        : `${window.location.origin}${rawGarment}`;
+
+      const startRes = await runAiVirtualTryOn({
+        modelImage,
+        garmentImage,
+        category: mapRegionToFashnCategory(primarySpec.region),
+      });
+
+      if (startRes.configured === false) {
+        setAiStatus("ERROR");
+        setAiError(
+          "FASHN_API_KEY is not configured on the Cloudflare Worker yet. Add it with `npx wrangler secret put FASHN_API_KEY` to enable photorealistic AI fitting."
+        );
+        return;
+      }
+
+      if (!startRes.id) {
+        const errMsg =
+          typeof startRes.error === "string"
+            ? startRes.error
+            : startRes.error?.message ?? "AI try-on request failed.";
+        setAiStatus("ERROR");
+        setAiError(errMsg);
+        return;
+      }
+
+      // Poll prediction status (up to ~45s)
+      for (let i = 0; i < 30; i++) {
+        await new Promise((r) => window.setTimeout(r, 1500));
+        const poll = await pollAiVirtualTryOn(startRes.id);
+        if (poll.status === "completed" && poll.output?.[0]) {
+          setAiResultUrl(poll.output[0]);
+          setAiStatus("DONE");
+          return;
+        }
+        if (poll.status === "failed") {
+          const msg =
+            typeof poll.error === "string"
+              ? poll.error
+              : poll.error?.message ?? "AI fitting failed.";
+          setAiStatus("ERROR");
+          setAiError(msg);
+          return;
+        }
+      }
+
+      setAiStatus("ERROR");
+      setAiError("AI fitting timed out. Please retry.");
+    } catch (err) {
+      setAiStatus("ERROR");
+      setAiError(err instanceof Error ? err.message : "AI request failed.");
+    }
   };
 
   return (
@@ -937,13 +1022,24 @@ export function LiveFitExperience() {
 
             <div className="flex flex-1 items-center justify-end gap-2">
               {cameraActive && (
-                <button
-                  type="button"
-                  onClick={handleCapturePreview}
-                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 border border-chrome/50 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-bone hover:border-bone"
-                >
-                  <Sparkles className="h-3.5 w-3.5" /> CAPTURE
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={aiStatus === "PROCESSING"}
+                    onClick={() => void handleGenerateAiFit()}
+                    className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 border border-burgundy bg-burgundy/90 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-bone hover:bg-burgundy disabled:opacity-50"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {aiStatus === "PROCESSING" ? "AI FITTING..." : "GENERATE AI FIT"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCapturePreview}
+                    className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 border border-chrome/50 px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-bone hover:border-bone"
+                  >
+                    CAPTURE
+                  </button>
+                </>
               )}
               <div className="flex items-center gap-1 pr-2">
                 {primaryProduct.colors.slice(0, 4).map((c, idx) => (
@@ -996,6 +1092,80 @@ export function LiveFitExperience() {
         onClose={() => setSizeAssistOpen(false)}
         onApplySize={(s) => setSize(s)}
       />
+
+      {/* AI Photorealistic Try-On Result / Status Modal */}
+      {(aiStatus === "PROCESSING" || aiStatus === "DONE" || aiStatus === "ERROR") && (
+        <div className="fixed inset-0 z-[85] flex items-center justify-center bg-obsidian/90 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-lg border border-chrome/40 bg-obsidian p-5 text-bone">
+            <button
+              type="button"
+              aria-label="Close AI result"
+              onClick={() => {
+                setAiStatus("IDLE");
+                setAiError(null);
+              }}
+              className="absolute right-3 top-3 inline-flex h-9 w-9 cursor-pointer items-center justify-center border border-industrial/40 text-chrome hover:text-bone"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <p className="text-[9px] font-semibold uppercase tracking-[0.26em] text-chrome">
+              FASHN AI VIRTUAL TRY-ON (tryon-v1.6)
+            </p>
+            <h3 className="mt-1 font-[family-name:var(--font-condensed)] text-2xl font-bold uppercase">
+              {primaryProduct.name}
+            </h3>
+
+            {aiStatus === "PROCESSING" && (
+              <div className="my-10 space-y-3 text-center">
+                <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-chrome border-t-transparent" />
+                <p className="text-xs uppercase tracking-[0.2em] text-chrome">
+                  GENERATING PHOTOREALISTIC FIT (~10–15s)...
+                </p>
+              </div>
+            )}
+
+            {aiStatus === "ERROR" && aiError && (
+              <div className="my-6 space-y-3 border border-burgundy/60 bg-graphite/50 p-4 text-xs leading-relaxed text-chrome">
+                <p className="font-semibold uppercase text-bone">AI FITTING UNAVAILABLE</p>
+                <p>{aiError}</p>
+              </div>
+            )}
+
+            {aiStatus === "DONE" && aiResultUrl && (
+              <div className="mt-4 space-y-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={aiResultUrl}
+                  alt={`AI Virtual Try-On: ${primaryProduct.name}`}
+                  className="max-h-[60svh] w-full border border-industrial/30 object-contain"
+                />
+                <div className="flex gap-2">
+                  <a
+                    href={aiResultUrl}
+                    download={`purask-ai-fit-${primaryProduct.code}.png`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-[42px] flex-1 items-center justify-center border border-chrome/50 text-[10px] font-semibold uppercase tracking-[0.2em] text-bone hover:border-bone"
+                  >
+                    SAVE IMAGE
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addToCart(primaryProduct, activeColor.name, activeColor.hex, size, 1);
+                      setAiStatus("IDLE");
+                    }}
+                    className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center bg-bone text-[10px] font-bold uppercase tracking-[0.2em] text-obsidian hover:bg-chrome"
+                  >
+                    ADD TO BAG
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

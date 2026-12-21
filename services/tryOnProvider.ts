@@ -76,3 +76,51 @@ export const LOCAL_MEDIAPIPE_ADAPTER: TryOnEngineAdapter = {
   isFreeLocal: true,
   requiresConsentForUpload: false,
 };
+
+export const FASHN_AI_ADAPTER: TryOnEngineAdapter = {
+  id: "fashn-tryon-v1.6",
+  name: "FASHN AI Virtual Try-On (tryon-v1.6)",
+  isFreeLocal: false,
+  requiresConsentForUpload: true,
+};
+
+export type FashnCategory = "tops" | "bottoms" | "one-pieces" | "auto";
+
+export function mapRegionToFashnCategory(region: TryOnRegion): FashnCategory {
+  switch (region) {
+    case "upper-body":
+      return "tops";
+    case "lower-body":
+      return "bottoms";
+    case "full-body":
+      return "one-pieces";
+    default:
+      return "auto";
+  }
+}
+
+export interface AiTryOnStatusResponse {
+  id?: string;
+  status?: "starting" | "in_queue" | "processing" | "completed" | "failed";
+  output?: string[];
+  error?: string | { name?: string; message?: string };
+  configured?: boolean;
+}
+
+export async function runAiVirtualTryOn(params: {
+  modelImage: string;
+  garmentImage: string;
+  category: FashnCategory;
+}): Promise<AiTryOnStatusResponse> {
+  const res = await fetch("/api/tryon", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  return (await res.json()) as AiTryOnStatusResponse;
+}
+
+export async function pollAiVirtualTryOn(id: string): Promise<AiTryOnStatusResponse> {
+  const res = await fetch(`/api/tryon/status?id=${encodeURIComponent(id)}`);
+  return (await res.json()) as AiTryOnStatusResponse;
+}

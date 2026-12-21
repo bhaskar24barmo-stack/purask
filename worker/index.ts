@@ -16,6 +16,7 @@ export interface Env {
   ASSETS: Fetcher;
   AI: Ai;
   OTLP: OTLPSink;
+  FASHN_API_KEY?: string;
 }
 
 const worker: ExportedHandler<Env> = {
@@ -25,6 +26,88 @@ const worker: ExportedHandler<Env> = {
     ctx: ExecutionContext
   ): Promise<CfResponse> {
     const url = new URL(request.url);
+
+    if (url.pathname === "/api/tryon" && request.method === "POST") {
+      if (!env.FASHN_API_KEY) {
+        return Response.json(
+          {
+            configured: false,
+            error:
+              "AI Try-On backend requires FASHN_API_KEY configured as a Cloudflare Worker secret.",
+          },
+          { status: 503 }
+        ) as unknown as CfResponse;
+      }
+
+      let payload: {
+        modelImage?: string;
+        garmentImage?: string;
+        category?: "tops" | "bottoms" | "one-pieces" | "auto";
+      };
+      try {
+        payload = (await request.json()) as typeof payload;
+      } catch {
+        return Response.json({ error: "Invalid JSON body." }, { status: 400 }) as unknown as CfResponse;
+      }
+
+      if (!payload.modelImage || !payload.garmentImage) {
+        return Response.json(
+          { error: "Both modelImage and garmentImage are required." },
+          { status: 400 }
+        ) as unknown as CfResponse;
+      }
+
+      try {
+        const res = await fetch("https://api.fashn.ai/v1/run", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${env.FASHN_API_KEY}`,
+          },
+          body: JSON.stringify({
+            model_name: "tryon-v1.6",
+            inputs: {
+              model_image: payload.modelImage,
+              garment_image: payload.garmentImage,
+              category: payload.category ?? "auto",
+              mode: "balanced",
+            },
+          }),
+        });
+        const data = await res.json();
+        return Response.json(data, { status: res.status }) as unknown as CfResponse;
+      } catch (err) {
+        return Response.json(
+          { error: err instanceof Error ? err.message : "Upstream AI request failed." },
+          { status: 502 }
+        ) as unknown as CfResponse;
+      }
+    }
+
+    if (url.pathname === "/api/tryon/status" && request.method === "GET") {
+      if (!env.FASHN_API_KEY) {
+        return Response.json(
+          { configured: false, error: "FASHN_API_KEY not configured." },
+          { status: 503 }
+        ) as unknown as CfResponse;
+      }
+      const id = url.searchParams.get("id");
+      if (!id) {
+        return Response.json({ error: "Missing prediction id." }, { status: 400 }) as unknown as CfResponse;
+      }
+      try {
+        const res = await fetch(`https://api.fashn.ai/v1/status/${encodeURIComponent(id)}`, {
+          headers: { Authorization: `Bearer ${env.FASHN_API_KEY}` },
+        });
+        const data = await res.json();
+        return Response.json(data, { status: res.status }) as unknown as CfResponse;
+      } catch (err) {
+        return Response.json(
+          { error: err instanceof Error ? err.message : "Status check failed." },
+          { status: 502 }
+        ) as unknown as CfResponse;
+      }
+    }
 
     if (url.pathname === "/api/stylist" && request.method === "POST") {
       let prompt = "";
