@@ -18,6 +18,8 @@ export interface Env {
   OTLP: OTLPSink;
   FASHN_API_KEY?: string;
   HF_TOKEN?: string;
+  NVIDIA_API_KEY?: string;
+  NVIDIA_FLUX_API_KEY?: string;
 }
 
 function dataUrlToBlob(dataUrl: string): { blob: Blob; ext: string } {
@@ -227,6 +229,48 @@ const worker: ExportedHandler<Env> = {
               status: "completed",
               output: [outUrl],
             }) as unknown as CfResponse;
+          }
+        }
+
+        // 3. Optional NVIDIA FLUX.1-dev endpoint (if active & configured)
+        if (env.NVIDIA_FLUX_API_KEY) {
+          try {
+            const fluxRes = await fetch(
+              "https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-dev",
+              {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${env.NVIDIA_FLUX_API_KEY}`,
+                  Accept: "application/json",
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  prompt: `Editorial dark-luxury studio fashion photograph of a model wearing ${body.garmentDescription || "PURASK dress"}, crisp garment tailoring, realistic fabric folds`,
+                  mode: "base",
+                  cfg_scale: 5,
+                  width: 1024,
+                  height: 1024,
+                  seed: 0,
+                  steps: 30,
+                }),
+              }
+            );
+            if (fluxRes.ok) {
+              const fluxJson = (await fluxRes.json()) as {
+                artifacts?: Array<{ base64?: string }>;
+                image?: string;
+              };
+              const b64 = fluxJson.artifacts?.[0]?.base64 || fluxJson.image;
+              if (b64) {
+                return Response.json({
+                  provider: "nvidia-flux",
+                  status: "completed",
+                  output: [b64.startsWith("data:") ? b64 : `data:image/jpeg;base64,${b64}`],
+                }) as unknown as CfResponse;
+              }
+            }
+          } catch {
+            // Fall through to local studio fit notice
           }
         }
 
