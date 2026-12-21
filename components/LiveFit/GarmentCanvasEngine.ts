@@ -364,21 +364,35 @@ export function drawGarmentWarpedOnBody(
     const lsY = mapY(landmarks.leftShoulder.y);
     const rsX = mapX(landmarks.rightShoulder.x);
     const rsY = mapY(landmarks.rightShoulder.y);
-    const laX = mapX(landmarks.leftAnkle.x);
-    const laY = mapY(landmarks.leftAnkle.y);
-    const raX = mapX(landmarks.rightAnkle.x);
-    const raY = mapY(landmarks.rightAnkle.y);
+    const lhX = mapX(landmarks.leftHip.x);
+    const lhY = mapY(landmarks.leftHip.y);
+    const rhX = mapX(landmarks.rightHip.x);
+    const rhY = mapY(landmarks.rightHip.y);
 
     const shoulderSpan = Math.hypot(rsX - lsX, rsY - lsY);
-    const ankleSpan = Math.max(shoulderSpan * 0.85, Math.hypot(raX - laX, raY - laY));
+    const yawZ = (landmarks.rightShoulder.z ?? 0) - (landmarks.leftShoulder.z ?? 0);
+    const yawScale = Math.max(0.65, Math.min(1.0, Math.cos(yawZ * 2.1)));
+    const hipSpan = Math.max(shoulderSpan * 0.78, Math.hypot(rhX - lhX, rhY - lhY));
+    const shoulderMidY = (lsY + rsY) * 0.5;
+    const hipMidY = (lhY + rhY) * 0.5;
+    const torsoH = Math.max(shoulderSpan * 1.25, hipMidY - shoulderMidY);
+
+    const lkVis = landmarks.leftKnee.visibility ?? 0;
+    const rkVis = landmarks.rightKnee.visibility ?? 0;
+    const kneesVisible = lkVis > 0.4 && rkVis > 0.4;
+    const kneeMidX = (mapX(landmarks.leftKnee.x) + mapX(landmarks.rightKnee.x)) * 0.5;
+    const kneeMidY = (mapY(landmarks.leftKnee.y) + mapY(landmarks.rightKnee.y)) * 0.5;
 
     targetTopCx = (lsX + rsX) * 0.5;
-    targetTopCy = (lsY + rsY) * 0.5 - shoulderSpan * 0.2;
-    targetTopW = shoulderSpan * 2.0 * scaleAdjust;
+    targetTopCy = shoulderMidY - shoulderSpan * 0.06;
+    targetTopW = shoulderSpan * 1.85 * yawScale * scaleAdjust;
 
-    targetBotCx = (laX + raX) * 0.5;
-    targetBotCy = Math.max(targetTopCy + shoulderSpan * 2.8, (laY + raY) * 0.5);
-    targetBotW = ankleSpan * 1.85 * scaleAdjust;
+    const hemY = kneesVisible
+      ? Math.max(hipMidY + torsoH * 0.65, kneeMidY + torsoH * 0.35)
+      : hipMidY + torsoH * 1.12;
+    targetBotCx = kneesVisible ? kneeMidX : (lhX + rhX) * 0.5;
+    targetBotCy = targetTopCy + (hemY - targetTopCy) * scaleAdjust;
+    targetBotW = Math.max(targetTopW * 1.18, hipSpan * 2.35 * yawScale * scaleAdjust);
 
     const dx = rsX - lsX;
     const dy = rsY - lsY;
@@ -539,4 +553,92 @@ export function drawGarmentWarpedOnBody(
 
   renderStrips(ctx);
   return quad;
+}
+
+/**
+ * Composites hair, face, neck, and exposed arms/hands from a multiclass
+ * skin+hair mask over the virtual garment so the person appears naturally inside it.
+ */
+export function drawMulticlassForegroundOcclusion(
+  ctx: CanvasRenderingContext2D,
+  source: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement,
+  skinHairMaskCanvas: HTMLCanvasElement,
+  canvasW: number,
+  canvasH: number,
+  mirrored: boolean
+) {
+  const comp = document.createElement("canvas");
+  comp.width = canvasW;
+  comp.height = canvasH;
+  const cctx = comp.getContext("2d");
+  if (!cctx) return;
+
+  cctx.drawImage(skinHairMaskCanvas, 0, 0, canvasW, canvasH);
+  cctx.globalCompositeOperation = "source-in";
+  cctx.save();
+  if (mirrored) {
+    cctx.translate(canvasW, 0);
+    cctx.scale(-1, 1);
+  }
+  cctx.drawImage(source, 0, 0, canvasW, canvasH);
+  cctx.restore();
+
+  ctx.drawImage(comp, 0, 0);
+}
+
+/**
+ * Converts a MediaPipe ImageSegmenter category mask into two reusable canvases:
+ * - bodyMask: all person pixels (category > 0)
+ * - skinHairMask: hair (1), body-skin/arms/hands (2), face-skin (3) when multiclass
+ */
+export function buildSegmentationMasks(
+  maskData: Uint8Array,
+  w: number,
+  h: number,
+  isMulticlass: boolean,
+  mirrored: boolean
+): { bodyMask: HTMLCanvasElement; skinHairMask: HTMLCanvasElement | null } {
+  const bodyMask = document.createElement("canvas");
+  bodyMask.width = w;
+  bodyMask.height = h;
+  const bCtx = bodyMask.getContext("2d");
+
+  let skinHairMask: HTMLCanvasElement | null = null;
+  let sCtx: CanvasRenderingContext2D | null = null;
+  if (isMulticlass) {
+    skinHairMask = document.createElement("canvas");
+    skinHairMask.width = w;
+    skinHairMask.height = h;
+    sCtx = skinHairMask.getContext("2d");
+  }
+
+  if (bCtx) {
+    const bodyImg = bCtx.createImageData(w, h);
+    const skinImg = sCtx ? sCtx.createImageData(w, h) : null;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const srcX = mirrored ? w - 1 - x : x;
+        const cat = maskData[y * w + srcX];
+        const dstIdx = (y * w + x) * 4;
+        if (cat > 0) {
+          bodyImg.data[dstIdx] = 255;
+          bodyImg.data[dstIdx + 1] = 255;
+          bodyImg.data[dstIdx + 2] = 255;
+          bodyImg.data[dstIdx + 3] = 255;
+        }
+        if (skinImg && (cat === 1 || cat === 2 || cat === 3)) {
+          skinImg.data[dstIdx] = 255;
+          skinImg.data[dstIdx + 1] = 255;
+          skinImg.data[dstIdx + 2] = 255;
+          skinImg.data[dstIdx + 3] = 255;
+        }
+      }
+    }
+    bCtx.putImageData(bodyImg, 0, 0);
+    if (sCtx && skinImg) {
+      sCtx.putImageData(skinImg, 0, 0);
+    }
+  }
+
+  return { bodyMask, skinHairMask };
 }

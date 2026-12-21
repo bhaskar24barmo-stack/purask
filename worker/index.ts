@@ -16,6 +16,76 @@ export interface Env {
   ASSETS: Fetcher;
   AI: Ai;
   OTLP: OTLPSink;
+  FASHN_API_KEY?: string;
+  HF_TOKEN?: string;
+}
+
+function dataUrlToBlob(dataUrl: string): { blob: Blob; ext: string } {
+  const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(dataUrl);
+  if (!match) {
+    throw new Error("Invalid image data URL.");
+  }
+  const mime = match[1];
+  const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
+  const binary = atob(match[2]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return { blob: new Blob([bytes], { type: mime }), ext };
+}
+
+async function resolveAssetBlob(
+  src: string,
+  origin: string,
+  assets: Fetcher
+): Promise<{ blob: Blob; ext: string }> {
+  if (src.startsWith("data:image/")) {
+    return dataUrlToBlob(src);
+  }
+  if (src.startsWith("/")) {
+    const res = await assets.fetch(new Request(`${origin}${src}`) as unknown as CfRequest);
+    if (!res.ok) {
+      throw new Error(`Garment asset not found (${res.status}): ${src}`);
+    }
+    const contentType = res.headers.get("content-type") || "image/jpeg";
+    const ext = contentType.includes("png") ? "png" : contentType.includes("webp") ? "webp" : "jpg";
+    const buf = await res.arrayBuffer();
+    return { blob: new Blob([buf], { type: contentType }), ext };
+  }
+  const res = await fetch(src);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch image (${res.status})`);
+  }
+  const contentType = res.headers.get("content-type") || "image/jpeg";
+  const ext = contentType.includes("png") ? "png" : contentType.includes("webp") ? "webp" : "jpg";
+  const buf = await res.arrayBuffer();
+  return { blob: new Blob([buf], { type: contentType }), ext };
+}
+
+async function uploadToGradio(
+  spaceBase: string,
+  blob: Blob,
+  filename: string,
+  hfToken?: string
+): Promise<string> {
+  const form = new FormData();
+  form.append("files", blob, filename);
+  const headers: Record<string, string> = {};
+  if (hfToken) headers.Authorization = `Bearer ${hfToken}`;
+  const res = await fetch(`${spaceBase}/upload`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
+  if (!res.ok) {
+    throw new Error(`Gradio upload failed (${res.status})`);
+  }
+  const paths = (await res.json()) as string[];
+  if (!Array.isArray(paths) || !paths[0]) {
+    throw new Error("Gradio upload returned no file path.");
+  }
+  return paths[0];
 }
 
 const worker: ExportedHandler<Env> = {
@@ -25,6 +95,160 @@ const worker: ExportedHandler<Env> = {
     ctx: ExecutionContext
   ): Promise<CfResponse> {
     const url = new URL(request.url);
+
+    if (url.pathname === "/api/tryon" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          modelImage?: string;
+          garmentImage?: string;
+          garmentDescription?: string;
+          category?: "tops" | "bottoms" | "one-pieces" | "auto";
+        };
+        if (!body.modelImage || !body.garmentImage) {
+          return Response.json(
+            { error: "modelImage and garmentImage are required." },
+            { status: 400 }
+          ) as unknown as CfResponse;
+        }
+
+        // 1. Optional FASHN AI if FASHN_API_KEY secret is configured
+        if (env.FASHN_API_KEY) {
+          const runRes = await fetch("https://api.fashn.ai/v1/run", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${env.FASHN_API_KEY}`,
+            },
+            body: JSON.stringify({
+              model_name: "tryon-v1.6",
+              inputs: {
+                model_image: body.modelImage,
+                garment_image: body.garmentImage.startsWith("/")
+                  ? `${url.origin}${body.garmentImage}`
+                  : body.garmentImage,
+                category: body.category ?? "auto",
+              },
+            }),
+          });
+          const runJson = (await runRes.json()) as { id?: string; error?: unknown };
+          if (runRes.ok && runJson.id) {
+            for (let i = 0; i < 18; i++) {
+              await new Promise((r) => setTimeout(r, 1500));
+              const pollRes = await fetch(`https://api.fashn.ai/v1/status/${runJson.id}`, {
+                headers: { Authorization: `Bearer ${env.FASHN_API_KEY}` },
+              });
+              const pollJson = (await pollRes.json()) as {
+                status?: string;
+                output?: string[];
+                error?: unknown;
+              };
+              if (pollJson.status === "completed" && pollJson.output?.length) {
+                return Response.json({
+                  provider: "fashn",
+                  status: "completed",
+                  output: pollJson.output,
+                }) as unknown as CfResponse;
+              }
+              if (pollJson.status === "failed") {
+                break;
+              }
+            }
+          }
+        }
+
+        // 2. Free HuggingFace IDM-VTON Gradio Space
+        const spaceBase = "https://yisol-idm-vton.hf.space";
+        const [personAsset, garmentAsset] = await Promise.all([
+          resolveAssetBlob(body.modelImage, url.origin, env.ASSETS),
+          resolveAssetBlob(body.garmentImage, url.origin, env.ASSETS),
+        ]);
+        const [personPath, garmentPath] = await Promise.all([
+          uploadToGradio(spaceBase, personAsset.blob, `person.${personAsset.ext}`, env.HF_TOKEN),
+          uploadToGradio(spaceBase, garmentAsset.blob, `garment.${garmentAsset.ext}`, env.HF_TOKEN),
+        ]);
+
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+        };
+        if (env.HF_TOKEN) headers.Authorization = `Bearer ${env.HF_TOKEN}`;
+
+        const callRes = await fetch(`${spaceBase}/call/tryon`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            data: [
+              {
+                background: { path: personPath },
+                layers: [],
+                composite: null,
+              },
+              { path: garmentPath },
+              body.garmentDescription || "fashionable garment",
+              true,
+              true,
+              25,
+              42,
+            ],
+          }),
+        });
+        if (!callRes.ok) {
+          return Response.json(
+            {
+              provider: "hf-idm-vton",
+              status: "failed",
+              error: `AI queue unavailable (${callRes.status}). Local studio fit applied.`,
+            },
+            { status: 502 }
+          ) as unknown as CfResponse;
+        }
+        const { event_id } = (await callRes.json()) as { event_id?: string };
+        if (!event_id) {
+          return Response.json(
+            { provider: "hf-idm-vton", status: "failed", error: "Missing event_id from AI space." },
+            { status: 502 }
+          ) as unknown as CfResponse;
+        }
+
+        const sseRes = await fetch(`${spaceBase}/call/tryon/${event_id}`, { headers });
+        const sseText = await sseRes.text();
+        const lines = sseText.split("\n");
+        let lastData = "";
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            lastData = line.slice(6).trim();
+          }
+        }
+        if (lastData && lastData !== "null") {
+          const parsed = JSON.parse(lastData) as Array<{ url?: string; path?: string }>;
+          const outUrl = parsed?.[0]?.url || (parsed?.[0]?.path ? `${spaceBase}/file=${parsed[0].path}` : null);
+          if (outUrl) {
+            return Response.json({
+              provider: "hf-idm-vton",
+              status: "completed",
+              output: [outUrl],
+            }) as unknown as CfResponse;
+          }
+        }
+
+        return Response.json(
+          {
+            provider: "hf-idm-vton",
+            status: "failed",
+            error: "Free AI GPU queue is currently busy. Showing instant local studio fit.",
+          },
+          { status: 503 }
+        ) as unknown as CfResponse;
+      } catch (err) {
+        return Response.json(
+          {
+            provider: "hf-idm-vton",
+            status: "failed",
+            error: err instanceof Error ? err.message : "AI try-on failed.",
+          },
+          { status: 500 }
+        ) as unknown as CfResponse;
+      }
+    }
 
     if (url.pathname === "/api/stylist" && request.method === "POST") {
       let prompt = "";

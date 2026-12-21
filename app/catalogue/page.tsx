@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, X } from "lucide-react";
+import Link from "next/link";
+import { Camera, Search, X } from "lucide-react";
 import { Container } from "@/components/ui/Container";
 import { SectionLabel } from "@/components/ui/SectionLabel";
+import { PhotoTryOnStudio } from "@/components/LiveFit/PhotoTryOnStudio";
+import type { TryOnRegion } from "@/services/tryOnProvider";
 import { cn } from "@/lib/utils";
+
+function mapArchiveCategoryToRegion(cat: string): TryOnRegion {
+  if (cat === "bottom" || cat === "skirt") return "lower-body";
+  if (cat === "dress") return "full-body";
+  return "upper-body";
+}
 
 interface TryOnCatalogProduct {
   id: string;
@@ -181,7 +190,7 @@ export default function FiftyProductCataloguePage() {
           onClick={() => setSelected(null)}
         >
           <div
-            className="relative grid w-full max-w-3xl grid-cols-1 overflow-hidden border border-chrome/40 bg-obsidian md:grid-cols-12"
+            className="relative grid max-h-[90vh] w-full max-w-4xl grid-cols-1 overflow-y-auto border border-chrome/40 bg-obsidian md:grid-cols-12"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -193,7 +202,7 @@ export default function FiftyProductCataloguePage() {
               <X className="h-5 w-5" />
             </button>
 
-            <div className="aspect-[3/4] bg-bone/95 md:col-span-6">
+            <div className="aspect-[3/4] bg-bone/95 md:col-span-5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={selected.image ?? `/tryon/photos/${selected.id}.jpg`}
@@ -202,7 +211,7 @@ export default function FiftyProductCataloguePage() {
               />
             </div>
 
-            <div className="flex flex-col justify-between space-y-5 p-6 md:col-span-6">
+            <div className="flex flex-col justify-between space-y-5 p-6 md:col-span-7">
               <div className="space-y-3">
                 <p className="text-[10px] uppercase tracking-[0.24em] text-chrome">
                   {selected.category} {"//"} {selected.id}
@@ -245,13 +254,30 @@ export default function FiftyProductCataloguePage() {
                 <p className="border-t border-industrial/25 pt-3 text-[11px] leading-relaxed text-industrial">
                   {selected.notes}
                 </p>
+
+                <PhotoTryOnStudio
+                  key={selected.id}
+                  garmentName={selected.name}
+                  garmentCategory={selected.category}
+                  garmentImage={selected.image ?? `/tryon/photos/${selected.id}.jpg`}
+                  garmentCutout={selected.cutoutImage ?? `/tryon/cutouts/${selected.id}.png`}
+                  region={mapArchiveCategoryToRegion(selected.category)}
+                />
               </div>
 
-              <div className="border border-industrial/30 bg-graphite/50 px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-chrome">
-                3D TRY-ON STATUS:{" "}
-                <span className="text-bone">
-                  {selected.tryOnEnabled ? "ENABLED" : "DISABLED (BLOCKOUT ASSET)"}
-                </span>
+              <div className="space-y-2">
+                <Link
+                  href={`/live-fit?archiveId=${selected.id}&size=${selectedSize}`}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 bg-bone px-4 text-[10px] font-bold uppercase tracking-[0.22em] text-obsidian hover:bg-chrome"
+                >
+                  <Camera className="h-3.5 w-3.5" /> OPEN IN LIVE CAMERA / 3D VR
+                </Link>
+                <div className="border border-industrial/30 bg-graphite/50 px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-chrome">
+                  3D TRY-ON STATUS:{" "}
+                  <span className="text-bone">
+                    {selected.tryOnEnabled ? "ENABLED" : "DISABLED (BLOCKOUT ASSET)"}
+                  </span>
+                </div>
               </div>
             </div>
           </div>

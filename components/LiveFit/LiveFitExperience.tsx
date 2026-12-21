@@ -40,13 +40,16 @@ import {
   LOCAL_MEDIAPIPE_ADAPTER,
 } from "@/services/tryOnProvider";
 import {
+  buildSegmentationMasks,
   drawBodySkeleton,
   drawForegroundHandsAndArms,
   drawGarmentWarpedOnBody,
+  drawMulticlassForegroundOcclusion,
   loadTransparentGarmentSprite,
   type SmoothedBodyQuad,
 } from "./GarmentCanvasEngine";
 import { LiveFitGlbViewer } from "./LiveFitGlbViewer";
+import { PhotoTryOnStudio } from "./PhotoTryOnStudio";
 import { SizeAssistModal } from "./SizeAssistModal";
 import type { SizeCode } from "@/data/sizeCharts";
 import { cn } from "@/lib/utils";
@@ -59,10 +62,34 @@ const SIZE_SCALE_MAP: Record<string, number> = {
   XL: 1.12,
 };
 
+interface ArchiveTryOnProduct {
+  id: string;
+  name: string;
+  category: string;
+  template: string;
+  model: string;
+  image?: string;
+  cutoutImage?: string;
+  baseColor: string;
+}
+
+function mapArchiveCategory(cat: string): PuraskProduct["category"] {
+  if (cat === "dress") return "Co-ord Sets & Tracksuits";
+  if (cat === "bottom" || cat === "skirt") return "Baggy Jeans";
+  if (cat === "outerwear") return "Streetwear Jackets";
+  return "Oversized T-shirts";
+}
+
 export function LiveFitExperience() {
   const router = useRouter();
   const params = useSearchParams();
-  const { products, addToCart, lowPower, isMobile } = useUniverse();
+  const { products: storeProducts, addToCart, lowPower, isMobile } = useUniverse();
+  const [archiveProducts, setArchiveProducts] = useState<PuraskProduct[]>([]);
+
+  const products = useMemo(() => {
+    const existingIds = new Set(storeProducts.map((p) => p.id));
+    return [...storeProducts, ...archiveProducts.filter((p) => !existingIds.has(p.id))];
+  }, [storeProducts, archiveProducts]);
 
   const upperProducts = useMemo(
     () =>
@@ -86,7 +113,7 @@ export function LiveFitExperience() {
     [products]
   );
 
-  const initialId = params.get("id");
+  const initialId = params.get("archiveId") || params.get("id");
   const initialColorParam = params.get("color");
   const initialSizeParam = params.get("size") as SizeCode | null;
   const initialProduct =
@@ -105,6 +132,70 @@ export function LiveFitExperience() {
   const [fullBodyId, setFullBodyId] = useState<string>(
     initialRegion === "full-body" ? initialProduct.id : ""
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/tryon/products.json")
+      .then((r) => r.json())
+      .then((data: { products?: ArchiveTryOnProduct[] }) => {
+        if (cancelled || !data.products) return;
+        const mapped: PuraskProduct[] = data.products.map((item) => ({
+          id: item.id,
+          code: item.id.toUpperCase(),
+          name: item.name,
+          category: mapArchiveCategory(item.category),
+          gender: item.category === "dress" || item.category === "skirt" ? "women" : "unisex",
+          collection: "50 ARCHIVE",
+          priceInr: 2499,
+          description: `${item.name} (${item.category})`,
+          fabric: "Heavyweight Streetwear Cotton",
+          fabricNote: "Archive Garment Specification",
+          fit: "Standard / Archive Fit",
+          sizes: ["S", "M", "L", "XL"],
+          colors: [{ name: "Archive", hex: item.baseColor || "#141414" }],
+          priceDisplay: "₹2,499",
+          availability: "PROTOTYPE / DEMO",
+          stock: 10,
+          stockDemo: 10,
+          isPrototype: true,
+          bestseller: false,
+          newArrival: false,
+          silhouette: item.category === "outerwear" ? "hoodie" : "tee",
+          images: {
+            main: item.image ?? `/tryon/photos/${item.id}.jpg`,
+            front: item.image ?? `/tryon/photos/${item.id}.jpg`,
+            back: item.image ?? `/tryon/photos/${item.id}.jpg`,
+            detail: item.image ?? `/tryon/photos/${item.id}.jpg`,
+            lifestyle: item.image ?? `/tryon/photos/${item.id}.jpg`,
+          },
+          tryOn: {
+            tryOnImageUrl: item.cutoutImage ?? `/tryon/cutouts/${item.id}.png`,
+            tryOnModelUrl: item.model ?? `/tryon/models/${item.id}.glb`,
+          },
+        }));
+        setArchiveProducts(mapped);
+        const targetId = params.get("archiveId") || params.get("id");
+        if (targetId) {
+          const found = mapped.find((p) => p.id === targetId);
+          if (found) {
+            const reg = getCategoryTryOnSpec(found.category).region;
+            if (reg === "full-body") {
+              setFullBodyId(found.id);
+            } else if (reg === "lower-body") {
+              setFullBodyId("");
+              setLowerId(found.id);
+            } else {
+              setFullBodyId("");
+              setUpperId(found.id);
+            }
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [params]);
 
   const activeFullBody: PuraskProduct | undefined = products.find(
     (p) => p.id === fullBodyId
@@ -132,9 +223,9 @@ export function LiveFitExperience() {
   const [scaleAdjust, setScaleAdjust] = useState(1.0);
   const [poseEnabled, setPoseEnabled] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(false);
-  const [useBodyMask, setUseBodyMask] = useState(false);
+  const [useBodyMask, setUseBodyMask] = useState(true);
   const [debugOpen, setDebugOpen] = useState(false);
-  const [renderMode, setRenderMode] = useState<"warp" | "3d">("warp");
+  const [renderMode, setRenderMode] = useState<"warp" | "3d" | "photo">("warp");
   const [fitTransform, setFitTransform] = useState<SmoothedFitTransform>(createInitialFitState);
   const [sizeAssistOpen, setSizeAssistOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -179,10 +270,12 @@ export function LiveFitExperience() {
   const landmarkerRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["landmarker"] | null>(null);
   const handLandmarkerRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["handLandmarker"] | null>(null);
   const segmenterRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["segmenter"] | null>(null);
+  const segmenterIsMulticlassRef = useRef(false);
   const lastLandmarksRef = useRef<ReturnType<typeof extractBodyLandmarks>>(null);
   const lastHandsRef = useRef<NormalizedLandmark[][]>([]);
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeMaskRef = useRef<HTMLCanvasElement | null>(null);
+  const skinHairMaskRef = useRef<HTMLCanvasElement | null>(null);
   const segFrameCountRef = useRef(0);
   const scaleAdjustRef = useRef(scaleAdjust);
   const sizeRef = useRef(size);
@@ -274,10 +367,17 @@ export function LiveFitExperience() {
     setModelStatus("LOADING");
     setModelError(null);
     try {
-      const { landmarker, handLandmarker, segmenter, delegate } = await initBodyTracking();
+      const {
+        landmarker,
+        handLandmarker,
+        segmenter,
+        segmenterIsMulticlass,
+        delegate,
+      } = await initBodyTracking();
       landmarkerRef.current = landmarker;
       handLandmarkerRef.current = handLandmarker;
       segmenterRef.current = segmenter;
+      segmenterIsMulticlassRef.current = segmenterIsMulticlass;
       setDelegateMode(delegate);
       setModelStatus("READY");
     } catch (err) {
@@ -381,51 +481,63 @@ export function LiveFitExperience() {
                       const mw = mask.width;
                       const mh = mask.height;
                       const mData = mask.getAsUint8Array();
-                      // Auto-detect person class at shoulder midpoint so mask never inverts
-                      const chestX = Math.min(mw - 1, Math.max(0, Math.round(((detected.leftShoulder.x + detected.rightShoulder.x) * 0.5) * mw)));
-                      const chestY = Math.min(mh - 1, Math.max(0, Math.round(((detected.leftShoulder.y + detected.rightShoulder.y) * 0.5) * mh)));
-                      const personClass = mData[chestY * mw + chestX];
+                      if (segmenterIsMulticlassRef.current) {
+                        const { bodyMask, skinHairMask } = buildSegmentationMasks(
+                          new Uint8Array(mData),
+                          mw,
+                          mh,
+                          true,
+                          mirrored
+                        );
+                        activeMaskRef.current = bodyMask;
+                        skinHairMaskRef.current = skinHairMask;
+                      } else {
+                        const chestX = Math.min(mw - 1, Math.max(0, Math.round(((detected.leftShoulder.x + detected.rightShoulder.x) * 0.5) * mw)));
+                        const chestY = Math.min(mh - 1, Math.max(0, Math.round(((detected.leftShoulder.y + detected.rightShoulder.y) * 0.5) * mh)));
+                        const personClass = mData[chestY * mw + chestX];
 
-                      if (!maskCanvasRef.current) {
-                        maskCanvasRef.current = document.createElement("canvas");
-                      }
-                      const mc = maskCanvasRef.current;
-                      if (mc.width !== mw || mc.height !== mh) {
-                        mc.width = mw;
-                        mc.height = mh;
-                      }
-                      const mctx = mc.getContext("2d");
-                      if (mctx) {
-                        const imgData = mctx.createImageData(mw, mh);
-                        const out = imgData.data;
-                        for (let p = 0; p < mData.length; p++) {
-                          const isPerson = mData[p] === personClass;
-                          const o = p * 4;
-                          out[o] = 255;
-                          out[o + 1] = 255;
-                          out[o + 2] = 255;
-                          out[o + 3] = isPerson ? 255 : 0;
+                        if (!maskCanvasRef.current) {
+                          maskCanvasRef.current = document.createElement("canvas");
                         }
-                        mctx.putImageData(imgData, 0, 0);
-                        if (mirrored) {
-                          const flipped = document.createElement("canvas");
-                          flipped.width = mw;
-                          flipped.height = mh;
-                          const fctx = flipped.getContext("2d");
-                          if (fctx) {
-                            fctx.translate(mw, 0);
-                            fctx.scale(-1, 1);
-                            fctx.drawImage(mc, 0, 0);
-                            activeMaskRef.current = flipped;
+                        const mc = maskCanvasRef.current;
+                        if (mc.width !== mw || mc.height !== mh) {
+                          mc.width = mw;
+                          mc.height = mh;
+                        }
+                        const mctx = mc.getContext("2d");
+                        if (mctx) {
+                          const imgData = mctx.createImageData(mw, mh);
+                          const out = imgData.data;
+                          for (let p = 0; p < mData.length; p++) {
+                            const isPerson = mData[p] === personClass;
+                            const o = p * 4;
+                            out[o] = 255;
+                            out[o + 1] = 255;
+                            out[o + 2] = 255;
+                            out[o + 3] = isPerson ? 255 : 0;
                           }
-                        } else {
-                          activeMaskRef.current = mc;
+                          mctx.putImageData(imgData, 0, 0);
+                          if (mirrored) {
+                            const flipped = document.createElement("canvas");
+                            flipped.width = mw;
+                            flipped.height = mh;
+                            const fctx = flipped.getContext("2d");
+                            if (fctx) {
+                              fctx.translate(mw, 0);
+                              fctx.scale(-1, 1);
+                              fctx.drawImage(mc, 0, 0);
+                              activeMaskRef.current = flipped;
+                            }
+                          } else {
+                            activeMaskRef.current = mc;
+                          }
                         }
                       }
                       mask.close();
                     }
                   } catch {
                     activeMaskRef.current = null;
+                    skinHairMaskRef.current = null;
                   }
                 }
 
@@ -503,6 +615,17 @@ export function LiveFitExperience() {
                       activeMask
                     );
                   }
+                }
+
+                if (skinHairMaskRef.current && useBodyMaskRef.current) {
+                  drawMulticlassForegroundOcclusion(
+                    ctx,
+                    video,
+                    skinHairMaskRef.current,
+                    canvas.width,
+                    canvas.height,
+                    mirrored
+                  );
                 }
 
                 drawForegroundHandsAndArms(
@@ -711,13 +834,23 @@ export function LiveFitExperience() {
           ref={canvasRef}
           className={cn(
             "relative z-10 h-full w-full object-cover",
-            !cameraActive && "hidden"
+            (!cameraActive || renderMode === "photo") && "hidden"
           )}
         />
 
         {cameraActive && renderMode === "3d" && (
           <LiveFitGlbViewer
-            modelUrl={primaryProduct.tryOn?.tryOnModelUrl ?? "/models/purask-hoodie.glb"}
+            modelUrl={
+              primaryProduct.tryOn?.tryOnModelUrl ??
+              `/tryon/models/${primaryProduct.id.includes("-") ? "hoodie_classic" : primaryProduct.id}.glb`
+            }
+            preparedUrl={
+              primaryProduct.collection === "50 ARCHIVE"
+                ? `/tryon/prepared/${primaryProduct.id}.json`
+                : undefined
+            }
+            cutoutUrl={primaryProduct.tryOn?.tryOnImageUrl ?? primaryProduct.images.front}
+            baseColor={activeColor?.hex ?? "#141414"}
             size={size}
             scaleAdjust={scaleAdjust}
             landmarks={trackedLandmarks}
@@ -725,7 +858,22 @@ export function LiveFitExperience() {
           />
         )}
 
-        {!cameraActive && (
+        {renderMode === "photo" && (
+          <div className="relative z-30 flex h-full items-center justify-center overflow-y-auto bg-obsidian/95 p-4">
+            <div className="w-full max-w-md">
+              <PhotoTryOnStudio
+                key={primaryProduct.id}
+                garmentName={primaryProduct.name}
+                garmentCategory={primaryProduct.category}
+                garmentImage={primaryProduct.images.front}
+                garmentCutout={primaryProduct.tryOn?.tryOnImageUrl}
+                region={primarySpec.region}
+              />
+            </div>
+          </div>
+        )}
+
+        {!cameraActive && renderMode !== "photo" && (
           /* Clean 2D Product Fallback when camera is off or denied */
           <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
             <div className="flex gap-4">
@@ -974,6 +1122,33 @@ export function LiveFitExperience() {
               >
                 <Ruler className="h-3 w-3" /> SIZE ASSIST
               </button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {(
+                [
+                  { id: "warp", label: "2D AR" },
+                  { id: "3d", label: "3D VR" },
+                  { id: "photo", label: "PHOTO AI" },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setRenderMode(m.id);
+                    if (m.id === "photo") setConsentGiven(true);
+                  }}
+                  className={cn(
+                    "h-8 cursor-pointer border px-2.5 text-[9px] font-bold uppercase tracking-[0.16em]",
+                    renderMode === m.id
+                      ? "border-bone bg-bone text-obsidian"
+                      : "border-industrial/40 text-chrome hover:border-bone"
+                  )}
+                >
+                  {m.label}
+                </button>
+              ))}
             </div>
 
             <div className="flex items-center gap-3 text-[9px] uppercase tracking-[0.16em] text-chrome">
