@@ -18,10 +18,6 @@ const ParticlePortrait = dynamic(
   () => import("./ParticlePortrait").then((m) => m.ParticlePortrait),
   { ssr: false }
 );
-const ThreeDParallax = dynamic(
-  () => import("./ThreeDParallax").then((m) => m.ThreeDParallax),
-  { ssr: false }
-);
 const LiquidDistortion = dynamic(
   () => import("./LiquidDistortion").then((m) => m.LiquidDistortion),
   { ssr: false }
@@ -36,7 +32,8 @@ const DitherExplosion = dynamic(
 );
 
 /**
- * Coordinates all 8 PURASK WebGL/Canvas effects with shared Lenis + GSAP ScrollTrigger lifecycle.
+ * Coordinates PURASK's WebGL/Canvas effects inside an aligned editorial bento grid
+ * rather than a raw stacked list, sharing a single Lenis + GSAP ScrollTrigger lifecycle.
  */
 export function ShowcaseTimeline() {
   const { reducedMotion } = useUniverse();
@@ -45,7 +42,7 @@ export function ShowcaseTimeline() {
     if (reducedMotion) return;
 
     const lenis = new Lenis({
-      duration: 1.15,
+      duration: 1.1,
       smoothWheel: true,
     });
 
@@ -67,75 +64,95 @@ export function ShowcaseTimeline() {
 
   return (
     <section
-      aria-label="PURASK 8-Effect Visual Showcase"
-      className="border-b border-industrial/20 bg-obsidian py-10 sm:py-24"
+      aria-label="PURASK Visual Archive & Interactive Gallery"
+      className="border-b border-industrial/20 bg-obsidian py-12 sm:py-20"
     >
-      <Container className="space-y-10 sm:space-y-16">
-        {/* 1. Particle Portrait */}
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+      <Container className="space-y-12 sm:space-y-16">
+        {/* Band A: Aligned 2-Column Editorial Bento (Particle Identity + Liquid Manifesto) */}
+        <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12 lg:gap-6">
+          <div className="flex flex-col justify-between space-y-3 lg:col-span-6">
+            <div className="flex items-end justify-between">
+              <div>
+                <SectionLabel>05A // IDENTITY</SectionLabel>
+                <h3 className="mt-1 font-[family-name:var(--font-condensed)] text-2xl font-bold uppercase tracking-[0.06em] sm:text-3xl">
+                  PARTICLE PORTRAIT
+                </h3>
+              </div>
+              <span className="text-[9px] uppercase tracking-[0.22em] text-industrial">
+                GPU SHADER
+              </span>
+            </div>
+            <ParticlePortrait />
+          </div>
+
+          <div className="flex flex-col justify-between space-y-3 lg:col-span-6">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <SectionLabel>05B // MANIFESTO</SectionLabel>
+                <h3 className="mt-1 font-[family-name:var(--font-condensed)] text-2xl font-bold uppercase tracking-[0.06em] sm:text-3xl">
+                  LIQUID CHROME
+                </h3>
+              </div>
+              <VenomButton href="/studio" variant="chrome" className="min-h-[38px] px-4 py-2 text-[10px]">
+                CUSTOMIZE →
+              </VenomButton>
+            </div>
+            <LiquidDistortion />
+          </div>
+        </div>
+
+        {/* Band B: Full-Width 3D Spiral Collection Showcase */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <SectionLabel>01 // PARTICLE PORTRAIT</SectionLabel>
-              <h3 className="mt-1 font-[family-name:var(--font-condensed)] text-3xl font-bold uppercase tracking-[0.06em] sm:text-4xl">
-                ASSEMBLING THE IDENTITY
+              <SectionLabel>05C // 3D ARCHIVE</SectionLabel>
+              <h3 className="mt-1 font-[family-name:var(--font-condensed)] text-2xl font-bold uppercase tracking-[0.06em] sm:text-4xl">
+                SPIRAL COLLECTION
               </h3>
             </div>
-            <VenomButton href="/shop" variant="bone">
-              ENTER COLLECTION →
+            <VenomButton href="/shop" variant="bone" className="min-h-[40px] px-5 py-2 text-[10px]">
+              SHOP ALL PIECES →
             </VenomButton>
           </div>
-          <ParticlePortrait />
-        </div>
-
-        {/* 2. 3D Parallax Hero */}
-        <div className="space-y-4">
-          <SectionLabel>02 // 3D PARALLAX DEPTH</SectionLabel>
-          <ThreeDParallax />
-        </div>
-
-        {/* 3. Liquid Distortion + 4. Venom CTAs */}
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <SectionLabel>03 // LIQUID DISTORTION & VENOM CTAs</SectionLabel>
-              <h3 className="mt-1 font-[family-name:var(--font-condensed)] text-3xl font-bold uppercase tracking-[0.06em] sm:text-4xl">
-                ARCHITECTURAL STREETWEAR MANIFESTO
-              </h3>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <VenomButton href="/live-fit" variant="burgundy">
-                TRY ON LIVE
-              </VenomButton>
-              <VenomButton href="/studio" variant="chrome">
-                CUSTOMIZE STUDIO
-              </VenomButton>
-            </div>
-          </div>
-          <LiquidDistortion />
-        </div>
-
-        {/* 5. 3D Spiral Gallery */}
-        <div className="space-y-4">
-          <SectionLabel>04 // 3D SPIRAL GALLERY</SectionLabel>
           <SpiralGallery />
         </div>
 
-        {/* 6. Campaign Image Accordion */}
-        <div className="space-y-4">
-          <SectionLabel>05 // CAMPAIGN IMAGE ACCORDION</SectionLabel>
-          <ImageAccordion />
+        {/* Band C: Edge-Aligned Asymmetric Split (7-Col Campaign Accordion + 5-Col ASCII Film) */}
+        <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12 lg:gap-6">
+          <div className="space-y-3 lg:col-span-7">
+            <SectionLabel>05D // CAMPAIGNS (TAP TO EXPAND)</SectionLabel>
+            <ImageAccordion />
+          </div>
+          <div className="space-y-3 lg:col-span-5">
+            <SectionLabel>05E // FASHION FILM REEL</SectionLabel>
+            <ASCIIAnimation />
+          </div>
         </div>
 
-        {/* 7. ASCII Fashion Film */}
-        <div className="space-y-4">
-          <SectionLabel>06 // ASCII FASHION FILM</SectionLabel>
-          <ASCIIAnimation />
-        </div>
-
-        {/* 8. Dither Explosion */}
-        <div className="space-y-4">
-          <SectionLabel>07 // DITHER EXPLOSION FINALE</SectionLabel>
-          <DitherExplosion />
+        {/* Band D: Dither Explosion Finale */}
+        <div className="grid grid-cols-1 items-center gap-6 border border-industrial/25 bg-graphite/30 p-4 sm:p-6 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-5">
+            <SectionLabel>05F // FINAL DROP SIGNAL</SectionLabel>
+            <h3 className="font-[family-name:var(--font-condensed)] text-3xl font-bold uppercase tracking-[0.06em] sm:text-4xl">
+              DISCOVER PURASK LIVE
+            </h3>
+            <p className="text-xs leading-relaxed text-chrome sm:text-sm">
+              Step into the PURASK Fitting Room to test silhouettes directly on
+              your body with local MediaPipe tracking, or explore limited archive
+              pieces.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <VenomButton href="/live-fit" variant="burgundy">
+                LAUNCH LIVE FIT
+              </VenomButton>
+              <VenomButton href="/lookbook" variant="chrome">
+                6-CHAPTER FILM
+              </VenomButton>
+            </div>
+          </div>
+          <div className="lg:col-span-7">
+            <DitherExplosion />
+          </div>
         </div>
       </Container>
     </section>

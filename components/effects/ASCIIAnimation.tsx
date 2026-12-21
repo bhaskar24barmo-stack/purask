@@ -99,7 +99,7 @@ export function ASCIIAnimation() {
         </button>
       </div>
 
-      <div className="relative flex h-[380px] w-full items-center justify-center bg-obsidian sm:h-[460px]">
+      <div className="relative flex h-[376px] w-full items-center justify-center bg-obsidian sm:h-[436px]">
         {mode === "ascii" ? (
           <canvas
             ref={canvasRef}

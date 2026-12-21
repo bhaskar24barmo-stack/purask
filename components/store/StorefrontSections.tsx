@@ -14,6 +14,8 @@ import { DemoBadge } from "@/components/ui/Badge";
 import { ProductCard } from "./ProductCard";
 import { Footer } from "@/components/layout/Footer";
 import { ShowcaseTimeline } from "@/components/effects/ShowcaseTimeline";
+import { ThreeDParallax } from "@/components/effects/ThreeDParallax";
+import { VenomButton } from "@/components/effects/VenomButton";
 
 const CATEGORY_IMAGES: Record<string, string> = {
   "Oversized T-shirts": IMAGE_REGISTRY.products.oversizedTee,
@@ -91,43 +93,23 @@ export function StorefrontSections() {
               </form>
 
               <div className="flex flex-wrap gap-3 pt-1">
-                <Link
-                  href="/shop"
-                  className="inline-flex min-h-[46px] items-center gap-2 bg-bone px-6 text-xs font-bold uppercase tracking-[0.25em] text-obsidian hover:bg-chrome"
-                >
+                <VenomButton href="/shop" variant="bone">
                   <span>SHOP ALL DROPS</span>
                   <ArrowRight className="h-4 w-4" />
-                </Link>
-                <Link
-                  href="/live-fit"
-                  className="inline-flex min-h-[46px] items-center gap-2 border border-burgundy bg-burgundy/25 px-6 text-xs font-bold uppercase tracking-[0.25em] text-bone hover:bg-burgundy"
-                >
+                </VenomButton>
+                <VenomButton href="/live-fit" variant="burgundy">
                   <Camera className="h-4 w-4" />
                   <span>TRY ON LIVE</span>
-                </Link>
-                <Link
-                  href="/studio"
-                  className="inline-flex min-h-[46px] items-center gap-2 border border-chrome/50 px-6 text-xs font-semibold uppercase tracking-[0.25em] text-bone hover:border-bone"
-                >
+                </VenomButton>
+                <VenomButton href="/studio" variant="chrome">
                   <Sparkles className="h-4 w-4" />
                   <span>CUSTOMIZE</span>
-                </Link>
+                </VenomButton>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 lg:col-span-5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={IMAGE_REGISTRY.campaigns.darkLuxury}
-                alt="PURASK dark luxury streetwear"
-                className="aspect-[3/4] w-full border border-industrial/25 object-cover"
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={IMAGE_REGISTRY.products.womenJacketModel}
-                alt="PURASK women's streetwear editorial"
-                className="mt-6 aspect-[3/4] w-full border border-industrial/25 object-cover"
-              />
+            <div className="lg:col-span-5">
+              <ThreeDParallax />
             </div>
           </div>
         </Container>
