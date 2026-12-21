@@ -574,16 +574,9 @@ export function LiveFitExperience() {
       const startRes = await runAiVirtualTryOn({
         modelImage,
         garmentImage,
+        garmentDescription: primaryProduct.name,
         category: mapRegionToFashnCategory(primarySpec.region),
       });
-
-      if (startRes.configured === false) {
-        setAiStatus("ERROR");
-        setAiError(
-          "FASHN_API_KEY is not configured on the Cloudflare Worker yet. Add it with `npx wrangler secret put FASHN_API_KEY` to enable photorealistic AI fitting."
-        );
-        return;
-      }
 
       if (!startRes.id) {
         const errMsg =
@@ -595,10 +588,10 @@ export function LiveFitExperience() {
         return;
       }
 
-      // Poll prediction status (up to ~45s)
+      // Poll prediction status (up to ~60s for free ZeroGPU queue)
       for (let i = 0; i < 30; i++) {
-        await new Promise((r) => window.setTimeout(r, 1500));
-        const poll = await pollAiVirtualTryOn(startRes.id);
+        await new Promise((r) => window.setTimeout(r, 2000));
+        const poll = await pollAiVirtualTryOn(startRes.id, startRes.provider);
         if (poll.status === "completed" && poll.output?.[0]) {
           setAiResultUrl(poll.output[0]);
           setAiStatus("DONE");

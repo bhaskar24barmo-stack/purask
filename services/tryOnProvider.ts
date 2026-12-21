@@ -101,6 +101,7 @@ export function mapRegionToFashnCategory(region: TryOnRegion): FashnCategory {
 
 export interface AiTryOnStatusResponse {
   id?: string;
+  provider?: "fashn" | "hf-idm-vton";
   status?: "starting" | "in_queue" | "processing" | "completed" | "failed";
   output?: string[];
   error?: string | { name?: string; message?: string };
@@ -110,6 +111,7 @@ export interface AiTryOnStatusResponse {
 export async function runAiVirtualTryOn(params: {
   modelImage: string;
   garmentImage: string;
+  garmentDescription?: string;
   category: FashnCategory;
 }): Promise<AiTryOnStatusResponse> {
   const res = await fetch("/api/tryon", {
@@ -120,7 +122,12 @@ export async function runAiVirtualTryOn(params: {
   return (await res.json()) as AiTryOnStatusResponse;
 }
 
-export async function pollAiVirtualTryOn(id: string): Promise<AiTryOnStatusResponse> {
-  const res = await fetch(`/api/tryon/status?id=${encodeURIComponent(id)}`);
+export async function pollAiVirtualTryOn(
+  id: string,
+  provider?: "fashn" | "hf-idm-vton"
+): Promise<AiTryOnStatusResponse> {
+  const qs = new URLSearchParams({ id });
+  if (provider) qs.set("provider", provider);
+  const res = await fetch(`/api/tryon/status?${qs.toString()}`);
   return (await res.json()) as AiTryOnStatusResponse;
 }

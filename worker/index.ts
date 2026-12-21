@@ -12,11 +12,28 @@ import type {
 } from "@cloudflare/workers-types";
 import type { OTLPSink } from "agents/observability";
 
+async function imageInputToBlob(input: string): Promise<Blob> {
+  if (input.startsWith("data:")) {
+    const [header, b64] = input.split(",");
+    const mime = header.match(/data:([^;]+)/)?.[1] ?? "image/jpeg";
+    const bin = atob(b64 ?? "");
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+  }
+  const res = await fetch(input);
+  if (!res.ok) throw new Error(`Failed to fetch image (${res.status})`);
+  return await res.blob();
+}
+
+const HF_IDM_VTON_BASE = "https://yisol-idm-vton.hf.space";
+
 export interface Env {
   ASSETS: Fetcher;
   AI: Ai;
   OTLP: OTLPSink;
   FASHN_API_KEY?: string;
+  HF_TOKEN?: string;
 }
 
 const worker: ExportedHandler<Env> = {
@@ -28,20 +45,10 @@ const worker: ExportedHandler<Env> = {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/tryon" && request.method === "POST") {
-      if (!env.FASHN_API_KEY) {
-        return Response.json(
-          {
-            configured: false,
-            error:
-              "AI Try-On backend requires FASHN_API_KEY configured as a Cloudflare Worker secret.",
-          },
-          { status: 503 }
-        ) as unknown as CfResponse;
-      }
-
       let payload: {
         modelImage?: string;
         garmentImage?: string;
+        garmentDescription?: string;
         category?: "tops" | "bottoms" | "one-pieces" | "auto";
       };
       try {
@@ -57,53 +64,179 @@ const worker: ExportedHandler<Env> = {
         ) as unknown as CfResponse;
       }
 
-      try {
-        const res = await fetch("https://api.fashn.ai/v1/run", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${env.FASHN_API_KEY}`,
-          },
-          body: JSON.stringify({
-            model_name: "tryon-v1.6",
-            inputs: {
-              model_image: payload.modelImage,
-              garment_image: payload.garmentImage,
-              category: payload.category ?? "auto",
-              mode: "balanced",
+      // 1. If FASHN_API_KEY is configured, use FASHN AI tryon-v1.6
+      if (env.FASHN_API_KEY) {
+        try {
+          const res = await fetch("https://api.fashn.ai/v1/run", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${env.FASHN_API_KEY}`,
             },
+            body: JSON.stringify({
+              model_name: "tryon-v1.6",
+              inputs: {
+                model_image: payload.modelImage,
+                garment_image: payload.garmentImage,
+                category: payload.category ?? "auto",
+                mode: "balanced",
+              },
+            }),
+          });
+          const data = (await res.json()) as Record<string, unknown>;
+          return Response.json({ ...data, provider: "fashn" }, { status: res.status }) as unknown as CfResponse;
+        } catch (err) {
+          return Response.json(
+            { error: err instanceof Error ? err.message : "Upstream FASHN request failed." },
+            { status: 502 }
+          ) as unknown as CfResponse;
+        }
+      }
+
+      // 2. Free Tier: Hugging Face Space yisol/IDM-VTON (Gradio 4 HTTP API)
+      try {
+        const [personBlob, garmentBlob] = await Promise.all([
+          imageInputToBlob(payload.modelImage),
+          imageInputToBlob(payload.garmentImage),
+        ]);
+
+        const form = new FormData();
+        form.append("files", personBlob, "person.jpg");
+        form.append("files", garmentBlob, "garment.jpg");
+
+        const hfHeaders: Record<string, string> = {};
+        if (env.HF_TOKEN) hfHeaders["Authorization"] = `Bearer ${env.HF_TOKEN}`;
+
+        const uploadRes = await fetch(`${HF_IDM_VTON_BASE}/upload`, {
+          method: "POST",
+          headers: hfHeaders,
+          body: form,
+        });
+        if (!uploadRes.ok) {
+          const txt = await uploadRes.text();
+          return Response.json(
+            { error: `Free IDM-VTON upload failed (${uploadRes.status}): ${txt.slice(0, 200)}` },
+            { status: 502 }
+          ) as unknown as CfResponse;
+        }
+        const uploadedPaths = (await uploadRes.json()) as string[];
+        if (!Array.isArray(uploadedPaths) || uploadedPaths.length < 2) {
+          return Response.json(
+            { error: "Free IDM-VTON upload did not return file paths." },
+            { status: 502 }
+          ) as unknown as CfResponse;
+        }
+
+        const callRes = await fetch(`${HF_IDM_VTON_BASE}/call/tryon`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...hfHeaders },
+          body: JSON.stringify({
+            data: [
+              {
+                background: { path: uploadedPaths[0], meta: { _type: "gradio.FileData" } },
+                layers: [],
+                composite: null,
+              },
+              { path: uploadedPaths[1], meta: { _type: "gradio.FileData" } },
+              payload.garmentDescription ?? "Streetwear garment",
+              true,
+              false,
+              30,
+              42,
+            ],
           }),
         });
-        const data = await res.json();
-        return Response.json(data, { status: res.status }) as unknown as CfResponse;
+        if (!callRes.ok) {
+          const txt = await callRes.text();
+          return Response.json(
+            { error: `Free IDM-VTON queue error (${callRes.status}): ${txt.slice(0, 200)}` },
+            { status: 502 }
+          ) as unknown as CfResponse;
+        }
+        const { event_id } = (await callRes.json()) as { event_id?: string };
+        if (!event_id) {
+          return Response.json(
+            { error: "Free IDM-VTON did not return an event_id." },
+            { status: 502 }
+          ) as unknown as CfResponse;
+        }
+
+        return Response.json({
+          id: event_id,
+          provider: "hf-idm-vton",
+          status: "processing",
+        }) as unknown as CfResponse;
       } catch (err) {
         return Response.json(
-          { error: err instanceof Error ? err.message : "Upstream AI request failed." },
+          { error: err instanceof Error ? err.message : "Free IDM-VTON request failed." },
           { status: 502 }
         ) as unknown as CfResponse;
       }
     }
 
     if (url.pathname === "/api/tryon/status" && request.method === "GET") {
-      if (!env.FASHN_API_KEY) {
-        return Response.json(
-          { configured: false, error: "FASHN_API_KEY not configured." },
-          { status: 503 }
-        ) as unknown as CfResponse;
-      }
       const id = url.searchParams.get("id");
+      const provider = url.searchParams.get("provider") ?? (env.FASHN_API_KEY ? "fashn" : "hf-idm-vton");
       if (!id) {
         return Response.json({ error: "Missing prediction id." }, { status: 400 }) as unknown as CfResponse;
       }
+
+      if (provider === "fashn" && env.FASHN_API_KEY) {
+        try {
+          const res = await fetch(`https://api.fashn.ai/v1/status/${encodeURIComponent(id)}`, {
+            headers: { Authorization: `Bearer ${env.FASHN_API_KEY}` },
+          });
+          const data = await res.json();
+          return Response.json(data, { status: res.status }) as unknown as CfResponse;
+        } catch (err) {
+          return Response.json(
+            { error: err instanceof Error ? err.message : "Status check failed." },
+            { status: 502 }
+          ) as unknown as CfResponse;
+        }
+      }
+
+      // Free Tier: Stream Gradio SSE result for event_id
       try {
-        const res = await fetch(`https://api.fashn.ai/v1/status/${encodeURIComponent(id)}`, {
-          headers: { Authorization: `Bearer ${env.FASHN_API_KEY}` },
-        });
-        const data = await res.json();
-        return Response.json(data, { status: res.status }) as unknown as CfResponse;
+        const hfHeaders: Record<string, string> = {};
+        if (env.HF_TOKEN) hfHeaders["Authorization"] = `Bearer ${env.HF_TOKEN}`;
+        const sseRes = await fetch(
+          `${HF_IDM_VTON_BASE}/call/tryon/${encodeURIComponent(id)}`,
+          { headers: hfHeaders }
+        );
+        const text = await sseRes.text();
+
+        if (text.includes("event: error")) {
+          const dataLine = text.split("\n").find((l) => l.startsWith("data:")) ?? "";
+          return Response.json({
+            id,
+            status: "failed",
+            error: dataLine.replace(/^data:\s*/, "") || "Free ZeroGPU queue busy or quota exceeded.",
+          }) as unknown as CfResponse;
+        }
+
+        if (text.includes("event: complete")) {
+          const lines = text.split("\n");
+          const completeIdx = lines.findIndex((l) => l.startsWith("event: complete"));
+          const dataLine = lines.slice(completeIdx).find((l) => l.startsWith("data:")) ?? "";
+          const parsed = JSON.parse(dataLine.replace(/^data:\s*/, "") || "[]") as Array<{
+            url?: string;
+            path?: string;
+          }>;
+          const first = parsed[0];
+          const outUrl =
+            first?.url ??
+            (first?.path ? `${HF_IDM_VTON_BASE}/file=${first.path}` : undefined);
+
+          if (outUrl) {
+            return Response.json({ id, status: "completed", output: [outUrl] }) as unknown as CfResponse;
+          }
+        }
+
+        return Response.json({ id, status: "processing" }) as unknown as CfResponse;
       } catch (err) {
         return Response.json(
-          { error: err instanceof Error ? err.message : "Status check failed." },
+          { error: err instanceof Error ? err.message : "Free IDM-VTON status failed." },
           { status: 502 }
         ) as unknown as CfResponse;
       }
