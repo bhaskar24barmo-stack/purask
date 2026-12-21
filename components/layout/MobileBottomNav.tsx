@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Camera, Home, ShoppingBag, Sliders, Store } from "lucide-react";
+import { Camera, Grid2x2, Home, PackageCheck, ShoppingBag } from "lucide-react";
 import { useUniverse } from "@/lib/universe-store";
 import { cn } from "@/lib/utils";
 
@@ -16,9 +16,9 @@ export function MobileBottomNav() {
 
   const items = [
     { label: "HOME", href: "/", icon: Home },
-    { label: "SHOP", href: "/shop", icon: Store },
+    { label: "50 DROPS", href: "/catalogue", icon: Grid2x2 },
     { label: "LIVE FIT", href: "/live-fit", icon: Camera, accent: true },
-    { label: "STUDIO", href: "/studio", icon: Sliders },
+    { label: "ORDERS", href: "/account#orders", icon: PackageCheck },
   ];
 
   return (

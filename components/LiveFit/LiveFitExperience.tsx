@@ -43,6 +43,7 @@ import {
   buildSegmentationMasks,
   drawBodySkeleton,
   drawForegroundHandsAndArms,
+  drawGarmentCentered,
   drawGarmentWarpedOnBody,
   drawMulticlassForegroundOcclusion,
   loadTransparentGarmentSprite,
@@ -229,6 +230,7 @@ export function LiveFitExperience() {
   const [fitTransform, setFitTransform] = useState<SmoothedFitTransform>(createInitialFitState);
   const [sizeAssistOpen, setSizeAssistOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [mobileControlsExpanded, setMobileControlsExpanded] = useState(true);
   const [aiFitLoading, setAiFitLoading] = useState(false);
   const [aiFitFeedback, setAiFitFeedback] = useState<{
     recommendedSize: string;
@@ -527,28 +529,34 @@ export function LiveFitExperience() {
                         if (mctx) {
                           const imgData = mctx.createImageData(mw, mh);
                           const out = imgData.data;
+                          let personPixels = 0;
                           for (let p = 0; p < mData.length; p++) {
                             const isPerson = mData[p] === personClass;
+                            if (isPerson) personPixels++;
                             const o = p * 4;
                             out[o] = 255;
                             out[o + 1] = 255;
                             out[o + 2] = 255;
                             out[o + 3] = isPerson ? 255 : 0;
                           }
-                          mctx.putImageData(imgData, 0, 0);
-                          if (mirrored) {
-                            const flipped = document.createElement("canvas");
-                            flipped.width = mw;
-                            flipped.height = mh;
-                            const fctx = flipped.getContext("2d");
-                            if (fctx) {
-                              fctx.translate(mw, 0);
-                              fctx.scale(-1, 1);
-                              fctx.drawImage(mc, 0, 0);
-                              activeMaskRef.current = flipped;
-                            }
+                          if (personPixels < mData.length * 0.04) {
+                            activeMaskRef.current = null;
                           } else {
-                            activeMaskRef.current = mc;
+                            mctx.putImageData(imgData, 0, 0);
+                            if (mirrored) {
+                              const flipped = document.createElement("canvas");
+                              flipped.width = mw;
+                              flipped.height = mh;
+                              const fctx = flipped.getContext("2d");
+                              if (fctx) {
+                                fctx.translate(mw, 0);
+                                fctx.scale(-1, 1);
+                                fctx.drawImage(mc, 0, 0);
+                                activeMaskRef.current = flipped;
+                              }
+                            } else {
+                              activeMaskRef.current = mc;
+                            }
                           }
                         }
                       }
@@ -676,6 +684,21 @@ export function LiveFitExperience() {
                   videoSize: `${video.videoWidth}x${video.videoHeight}`,
                 });
               }
+            } else if (renderModeRef.current === "warp") {
+              // Keep clothes visible on screen as a centered alignment preview until pose locks
+              ctx.save();
+              ctx.globalAlpha = 0.78;
+              if (fullBodySpriteRef.current) {
+                drawGarmentCentered(ctx, fullBodySpriteRef.current, "full-body", canvas.width, canvas.height, totalScale);
+              } else {
+                if (lowerSpriteRef.current) {
+                  drawGarmentCentered(ctx, lowerSpriteRef.current, "lower-body", canvas.width, canvas.height, totalScale);
+                }
+                if (upperSpriteRef.current) {
+                  drawGarmentCentered(ctx, upperSpriteRef.current, "upper-body", canvas.width, canvas.height, totalScale);
+                }
+              }
+              ctx.restore();
             }
 
             frameCounter++;
@@ -1139,8 +1162,25 @@ export function LiveFitExperience() {
               </div>
             </div>
           )}
-          {/* Mix & Match Outfit Row (Top + Bottom OR Full-Body Set) */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {/* Mobile-collapsible Mix & Match Outfit Row (Top + Bottom OR Full-Body Set) */}
+          <div className="flex items-center justify-between sm:hidden">
+            <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-chrome">
+              {primaryProduct.name}
+            </span>
+            <button
+              type="button"
+              onClick={() => setMobileControlsExpanded((v) => !v)}
+              className="cursor-pointer border border-industrial/40 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-bone"
+            >
+              {mobileControlsExpanded ? "HIDE OUTFIT ▾" : "CHANGE OUTFIT ▴"}
+            </button>
+          </div>
+          <div
+            className={cn(
+              "grid grid-cols-1 gap-2 sm:grid-cols-3",
+              !mobileControlsExpanded && "hidden sm:grid"
+            )}
+          >
             <label className="flex items-center justify-between gap-2 border border-industrial/30 bg-graphite/60 px-2.5 py-1.5 text-[10px] uppercase">
               <span className="text-industrial">TOP:</span>
               <select

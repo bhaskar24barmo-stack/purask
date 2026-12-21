@@ -31,8 +31,21 @@ export default function AccountPage() {
   const [stateName, setStateName] = useState("");
   const [pin, setPin] = useState("");
   const [phone, setPhone] = useState("");
+  const [orderQuery, setOrderQuery] = useState("");
 
   const wishedProducts = products.filter((p) => wishlistIds.includes(p.id));
+  const filteredOrders = demoOrders.filter((o) =>
+    orderQuery.trim()
+      ? o.id.toLowerCase().includes(orderQuery.trim().toLowerCase()) ||
+        o.status.toLowerCase().includes(orderQuery.trim().toLowerCase())
+      : true
+  );
+  const ORDER_STEPS = [
+    { key: "PENDING VERIFICATION (SANDBOX)", label: "PLACED" },
+    { key: "PROCESSING", label: "PROCESSING" },
+    { key: "SHIPPED", label: "SHIPPED" },
+    { key: "DELIVERED", label: "DELIVERED" },
+  ] as const;
 
   return (
     <section className="min-h-screen bg-obsidian pb-20 pt-24 text-bone">
@@ -169,26 +182,69 @@ export default function AccountPage() {
           )}
         </div>
 
-        {/* Orders & Addresses */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-          <div className="space-y-4 border border-industrial/25 bg-graphite/35 p-6">
-            <h2 className="font-[family-name:var(--font-condensed)] text-2xl font-bold uppercase tracking-[0.06em]">
-              ORDER HISTORY ({demoOrders.length})
-            </h2>
-            {demoOrders.length === 0 ? (
-              <p className="text-xs uppercase tracking-[0.18em] text-industrial">
-                No sandbox orders placed yet.
-              </p>
+        {/* Live Order Tracker & Addresses */}
+        <div id="orders" className="mb-12 grid grid-cols-1 gap-8 lg:grid-cols-2">
+          <div className="space-y-4 border border-industrial/25 bg-graphite/35 p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-[family-name:var(--font-condensed)] text-2xl font-bold uppercase tracking-[0.06em]">
+                LIVE ORDER CHECK ({filteredOrders.length})
+              </h2>
+              <input
+                type="search"
+                value={orderQuery}
+                onChange={(e) => setOrderQuery(e.target.value)}
+                placeholder="TRACK ORDER ID..."
+                className="min-h-[36px] w-full border border-industrial/35 bg-obsidian px-3 text-[10px] uppercase tracking-[0.16em] text-bone placeholder:text-industrial sm:w-44"
+              />
+            </div>
+            {filteredOrders.length === 0 ? (
+              <div className="space-y-2 border border-industrial/25 bg-obsidian p-4">
+                <p className="text-xs uppercase tracking-[0.18em] text-industrial">
+                  No orders found yet. Place an order from your bag or checkout.
+                </p>
+                <Link
+                  href="/catalogue"
+                  className="inline-block text-[10px] font-semibold uppercase tracking-[0.2em] text-bone underline"
+                >
+                  EXPLORE 50 DESIGNS →
+                </Link>
+              </div>
             ) : (
-              demoOrders.map((o) => (
-                <div key={o.id} className="border border-industrial/30 bg-obsidian p-4 text-xs space-y-1">
-                  <div className="flex justify-between font-bold">
-                    <span>{o.id}</span>
-                    <span>{formatInr(o.totalInr)}</span>
+              filteredOrders.map((o) => {
+                const stepIdx = Math.max(
+                  0,
+                  ORDER_STEPS.findIndex((s) => s.key === o.status)
+                );
+                return (
+                  <div key={o.id} className="space-y-3 border border-industrial/30 bg-obsidian p-4 text-xs">
+                    <div className="flex items-center justify-between font-bold">
+                      <span>{o.id}</span>
+                      <span>{formatInr(o.totalInr)}</span>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1 pt-1">
+                      {ORDER_STEPS.map((st, idx) => (
+                        <div key={st.key} className="space-y-1">
+                          <div
+                            className={`h-1.5 w-full ${
+                              idx <= stepIdx ? "bg-bone" : "bg-industrial/30"
+                            }`}
+                          />
+                          <p
+                            className={`text-[8px] font-semibold uppercase tracking-[0.12em] ${
+                              idx <= stepIdx ? "text-bone" : "text-industrial"
+                            }`}
+                          >
+                            {st.label}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[10px] uppercase tracking-[0.14em] text-chrome">
+                      {o.items.map((it) => `${it.name} (${it.size}×${it.quantity})`).join(" · ")}
+                    </p>
                   </div>
-                  <p className="text-[10px] uppercase text-chrome">{o.status}</p>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
 

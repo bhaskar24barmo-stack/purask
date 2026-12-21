@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Camera, Search, Sparkles } from "lucide-react";
@@ -34,6 +34,22 @@ export function StorefrontSections() {
   const [query, setQuery] = useState("");
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterMsg, setNewsletterMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [archiveItems, setArchiveItems] = useState<
+    Array<{ id: string; name: string; category: string; image?: string }>
+  >([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/tryon/products.json")
+      .then((r) => r.json())
+      .then((d: { products?: Array<{ id: string; name: string; category: string; image?: string }> }) => {
+        if (!cancelled && d.products) setArchiveItems(d.products);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const newDrops = products.filter((p) => p.isNewArrival).slice(0, 4);
   const newDropIds = new Set(newDrops.map((p) => p.id));
@@ -110,6 +126,60 @@ export function StorefrontSections() {
           </div>
         </Container>
       </section>
+
+      {/* MOBILE-FIRST 50 DESIGNS ARCHIVE RAIL */}
+      {archiveItems.length > 0 && (
+        <section className="border-b border-industrial/20 py-10 sm:py-16">
+          <Container>
+            <div className="mb-5 flex items-end justify-between gap-3">
+              <div className="space-y-1">
+                <SectionLabel>02B // 50-GARMENT ARCHIVE</SectionLabel>
+                <h3 className="font-[family-name:var(--font-condensed)] text-2xl font-bold uppercase tracking-[0.06em] sm:text-4xl">
+                  50 DESIGNS ({archiveItems.length})
+                </h3>
+              </div>
+              <Link
+                href="/catalogue"
+                className="shrink-0 border border-bone/50 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-bone hover:bg-bone hover:text-obsidian"
+              >
+                VIEW ALL 50 →
+              </Link>
+            </div>
+            <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 md:grid md:grid-cols-5 md:overflow-visible">
+              {archiveItems.slice(0, 15).map((item) => (
+                <div
+                  key={item.id}
+                  className="w-[46vw] shrink-0 snap-start border border-industrial/25 bg-graphite/40 md:w-auto"
+                >
+                  <Link href={`/catalogue`} className="block aspect-[3/4] overflow-hidden bg-bone/95">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.image ?? `/tryon/photos/${item.id}.jpg`}
+                      alt={item.name}
+                      loading="lazy"
+                      className="h-full w-full object-contain p-2"
+                    />
+                  </Link>
+                  <div className="space-y-1.5 p-2.5">
+                    <p className="text-[9px] uppercase tracking-[0.18em] text-chrome">
+                      {item.category}
+                    </p>
+                    <p className="line-clamp-1 font-[family-name:var(--font-condensed)] text-sm font-bold uppercase text-bone">
+                      {item.name}
+                    </p>
+                    <Link
+                      href={`/live-fit?archiveId=${item.id}`}
+                      className="inline-flex min-h-[32px] w-full items-center justify-center gap-1 border border-bone/50 text-[9px] font-bold uppercase tracking-[0.18em] text-bone hover:bg-bone hover:text-obsidian"
+                    >
+                      <Camera className="h-3 w-3" /> TRY LIVE
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Container>
+        </section>
+      )}
 
       {/* 2. NEW DROP */}
       <section className="border-b border-industrial/20 py-16 sm:py-20">
