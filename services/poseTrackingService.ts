@@ -3,6 +3,7 @@ import {
   HandLandmarker,
   ImageSegmenter,
   PoseLandmarker,
+  type Landmark,
   type NormalizedLandmark,
 } from "@mediapipe/tasks-vision";
 
@@ -20,6 +21,7 @@ export interface BodyLandmarks {
   rightKnee: NormalizedLandmark;
   leftAnkle: NormalizedLandmark;
   rightAnkle: NormalizedLandmark;
+  worldLandmarks?: Landmark[];
   confidence: number;
 }
 
@@ -153,6 +155,7 @@ export function extractBodyLandmarks(
     rightKnee: pose[26],
     leftAnkle: pose[27],
     rightAnkle: pose[28],
+    worldLandmarks: result.worldLandmarks?.[0],
     confidence,
   };
 }

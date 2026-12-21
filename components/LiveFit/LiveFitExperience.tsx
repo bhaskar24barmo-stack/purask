@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Canvas } from "@react-three/fiber";
 import {
   Camera,
   CameraOff,
@@ -47,7 +46,7 @@ import {
   loadTransparentGarmentSprite,
   type SmoothedBodyQuad,
 } from "./GarmentCanvasEngine";
-import { LiveFitGarment3D } from "./LiveFitGarment3D";
+import { LiveFitGlbViewer } from "./LiveFitGlbViewer";
 import { SizeAssistModal } from "./SizeAssistModal";
 import type { SizeCode } from "@/data/sizeCharts";
 import { cn } from "@/lib/utils";
@@ -153,6 +152,7 @@ export function LiveFitExperience() {
   const [fps, setFps] = useState(0);
   const [inferFps, setInferFps] = useState(0);
   const [lowConfidence, setLowConfidence] = useState(false);
+  const [trackedLandmarks, setTrackedLandmarks] = useState<ReturnType<typeof extractBodyLandmarks>>(null);
   const [poseLatencyMs, setPoseLatencyMs] = useState(0);
   const [garmentMaskStatus, setGarmentMaskStatus] = useState<"SILHOUETTE" | "BODY_MASK">("SILHOUETTE");
   const [debugTelemetry, setDebugTelemetry] = useState({
@@ -457,7 +457,7 @@ export function LiveFitExperience() {
                 totalScale
               );
               if (renderModeRef.current === "3d") {
-                setFitTransform(fitRef.current);
+                setTrackedLandmarks(landmarks);
               } else {
                 const activeMask = useBodyMaskRef.current ? activeMaskRef.current : null;
 
@@ -716,24 +716,13 @@ export function LiveFitExperience() {
         />
 
         {cameraActive && renderMode === "3d" && (
-          <div className="pointer-events-none absolute inset-0 z-15">
-            <Canvas
-              camera={{ position: [0, 0, 3.2], fov: 42 }}
-              gl={{ alpha: true, antialias: true }}
-              dpr={[1, 1.5]}
-            >
-              <ambientLight intensity={0.85} />
-              <directionalLight position={[3, 5, 4]} intensity={1.6} color="#F1F0EC" />
-              <LiveFitGarment3D
-                silhouette={primaryProduct.silhouette}
-                colorHex={activeColor.hex}
-                fit={fitTransform}
-                customText={primaryProduct.code}
-                scaleNudge={scaleAdjust}
-                fallbackMode={lowConfidence || !fitTransform.confidence}
-              />
-            </Canvas>
-          </div>
+          <LiveFitGlbViewer
+            modelUrl={primaryProduct.tryOn?.tryOnModelUrl ?? "/models/purask-hoodie.glb"}
+            size={size}
+            scaleAdjust={scaleAdjust}
+            landmarks={trackedLandmarks}
+            mirrored={facing === "user"}
+          />
         )}
 
         {!cameraActive && (
