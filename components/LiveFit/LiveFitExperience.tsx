@@ -229,6 +229,14 @@ export function LiveFitExperience() {
   const [fitTransform, setFitTransform] = useState<SmoothedFitTransform>(createInitialFitState);
   const [sizeAssistOpen, setSizeAssistOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [aiFitLoading, setAiFitLoading] = useState(false);
+  const [aiFitFeedback, setAiFitFeedback] = useState<{
+    recommendedSize: string;
+    fitScaleSuggestion: number;
+    fitNote: string;
+    stylingTip: string;
+    provider?: string;
+  } | null>(null);
 
   // Independent Camera, Model, Pose, & Garment states
   const [consentGiven, setConsentGiven] = useState(false);
@@ -728,9 +736,63 @@ export function LiveFitExperience() {
 
   const handleResetFitting = () => {
     setScaleAdjust(1.0);
+    setAiFitFeedback(null);
     upperBoxRef.current = null;
     lowerBoxRef.current = null;
     fullBodyBoxRef.current = null;
+  };
+
+  const handleAiFitCheck = async () => {
+    setAiFitLoading(true);
+    try {
+      let frameDataUrl: string | undefined;
+      const canvas = canvasRef.current;
+      if (cameraActive && canvas && canvas.width > 0) {
+        const snap = document.createElement("canvas");
+        const scale = Math.min(1, 480 / Math.max(canvas.width, canvas.height));
+        snap.width = Math.max(1, Math.round(canvas.width * scale));
+        snap.height = Math.max(1, Math.round(canvas.height * scale));
+        const sctx = snap.getContext("2d");
+        if (sctx) {
+          sctx.drawImage(canvas, 0, 0, snap.width, snap.height);
+          frameDataUrl = snap.toDataURL("image/jpeg", 0.72);
+        }
+      }
+
+      const res = await fetch("/api/live-fit-ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          frameDataUrl,
+          garmentName: primaryProduct.name,
+          garmentCategory: primaryProduct.category,
+          currentSize: size,
+          confidence: lastLandmarksRef.current?.confidence ?? 0,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          recommendedSize?: string;
+          fitScaleSuggestion?: number;
+          fitNote?: string;
+          stylingTip?: string;
+          provider?: string;
+        };
+        const nextScale = Math.min(1.2, Math.max(0.85, Number(data.fitScaleSuggestion) || 1.0));
+        setScaleAdjust(Number(nextScale.toFixed(2)));
+        setAiFitFeedback({
+          recommendedSize: data.recommendedSize || size,
+          fitScaleSuggestion: nextScale,
+          fitNote: data.fitNote || "Fit aligned to tracked frame.",
+          stylingTip: data.stylingTip || "",
+          provider: data.provider,
+        });
+      }
+    } catch {
+      // Ignore transient network errors
+    } finally {
+      setAiFitLoading(false);
+    }
   };
 
   return (
@@ -1046,6 +1108,37 @@ export function LiveFitExperience() {
         style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
       >
         <div className="mx-auto max-w-5xl space-y-2.5">
+          {aiFitFeedback && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border border-chrome/40 bg-graphite/90 px-3 py-2 text-[10px]">
+              <div className="space-y-0.5">
+                <p className="font-bold uppercase tracking-[0.18em] text-bone">
+                  AI FIT ({aiFitFeedback.provider?.toUpperCase() || "AI"}) // REC SIZE:{" "}
+                  {aiFitFeedback.recommendedSize} · SCALE {aiFitFeedback.fitScaleSuggestion.toFixed(2)}×
+                </p>
+                <p className="text-chrome">
+                  {aiFitFeedback.fitNote} {aiFitFeedback.stylingTip}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {["S", "M", "L", "XL"].includes(aiFitFeedback.recommendedSize) && (
+                  <button
+                    type="button"
+                    onClick={() => setSize(aiFitFeedback.recommendedSize as SizeCode)}
+                    className="cursor-pointer border border-bone bg-bone px-2 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-obsidian"
+                  >
+                    APPLY {aiFitFeedback.recommendedSize}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setAiFitFeedback(null)}
+                  className="cursor-pointer border border-industrial/40 px-2 py-1 text-[9px] uppercase text-chrome"
+                >
+                  DISMISS
+                </button>
+              </div>
+            </div>
+          )}
           {/* Mix & Match Outfit Row (Top + Bottom OR Full-Body Set) */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <label className="flex items-center justify-between gap-2 border border-industrial/30 bg-graphite/60 px-2.5 py-1.5 text-[10px] uppercase">
@@ -1132,6 +1225,15 @@ export function LiveFitExperience() {
                 className="inline-flex h-8 cursor-pointer items-center gap-1 border border-chrome/40 px-2.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-chrome hover:border-bone hover:text-bone"
               >
                 <Ruler className="h-3 w-3" /> SIZE ASSIST
+              </button>
+              <button
+                type="button"
+                disabled={aiFitLoading}
+                onClick={() => void handleAiFitCheck()}
+                className="inline-flex h-8 cursor-pointer items-center gap-1 border border-bone/60 bg-graphite px-2.5 text-[9px] font-bold uppercase tracking-[0.16em] text-bone hover:bg-bone hover:text-obsidian disabled:opacity-50"
+              >
+                <Sparkles className="h-3 w-3" />
+                {aiFitLoading ? "ANALYZING..." : "AI FIT CHECK"}
               </button>
             </div>
 

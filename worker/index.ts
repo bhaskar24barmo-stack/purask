@@ -294,6 +294,109 @@ const worker: ExportedHandler<Env> = {
       }
     }
 
+    if (url.pathname === "/api/live-fit-ai" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as {
+          frameDataUrl?: string;
+          garmentName?: string;
+          garmentCategory?: string;
+          currentSize?: string;
+          confidence?: number;
+        };
+        const garmentName = (body.garmentName || "PURASK Garment").slice(0, 100);
+        const garmentCategory = (body.garmentCategory || "apparel").slice(0, 60);
+        const currentSize = (body.currentSize || "M").slice(0, 6);
+
+        const instruction = `You are PURASK Live Fit AI. Analyze the user's posture/proportions and selected garment (${garmentName}, ${garmentCategory}, current size ${currentSize}, tracking confidence ${body.confidence ?? 0}). Reply with ONLY raw JSON (no markdown fences): {"recommendedSize":"S|M|L|XL","fitScaleSuggestion":number_between_0.88_and_1.15,"fitNote":"1 concise sentence","stylingTip":"1 concise streetwear styling sentence"}`;
+
+        if (env.NVIDIA_API_KEY) {
+          const content: Array<
+            | { type: "text"; text: string }
+            | { type: "image_url"; image_url: { url: string } }
+          > = [{ type: "text", text: instruction }];
+          if (body.frameDataUrl && body.frameDataUrl.startsWith("data:image/")) {
+            content.push({
+              type: "image_url",
+              image_url: { url: body.frameDataUrl },
+            });
+          }
+
+          const nimRes = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${env.NVIDIA_API_KEY}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
+              max_tokens: 220,
+              temperature: 0.2,
+              messages: [{ role: "user", content }],
+            }),
+          });
+          if (nimRes.ok) {
+            const nimJson = (await nimRes.json()) as {
+              choices?: Array<{ message?: { content?: string } }>;
+            };
+            const raw = nimJson.choices?.[0]?.message?.content || "";
+            const match = /\{[\s\S]*\}/.exec(raw);
+            if (match) {
+              const parsed = JSON.parse(match[0]) as {
+                recommendedSize?: string;
+                fitScaleSuggestion?: number;
+                fitNote?: string;
+                stylingTip?: string;
+              };
+              return Response.json({
+                provider: "nvidia-nemotron-vl",
+                recommendedSize: parsed.recommendedSize || currentSize,
+                fitScaleSuggestion: Math.min(1.18, Math.max(0.85, Number(parsed.fitScaleSuggestion) || 1.0)),
+                fitNote: parsed.fitNote || "Shoulders and torso proportions aligned.",
+                stylingTip: parsed.stylingTip || "Pair with monochrome footwear for a clean silhouette.",
+              }) as unknown as CfResponse;
+            }
+          }
+        }
+
+        // Workers AI fallback if NVIDIA_API_KEY is not configured in Worker secrets
+        const workersAI = createAI({ binding: env.AI });
+        const { generateText } = ai;
+        const fallbackRes = await generateText({
+          model: workersAI("@cf/meta/llama-3.1-8b-instruct"),
+          prompt: instruction,
+        });
+        const match = /\{[\s\S]*\}/.exec(fallbackRes.text);
+        if (match) {
+          const parsed = JSON.parse(match[0]) as {
+            recommendedSize?: string;
+            fitScaleSuggestion?: number;
+            fitNote?: string;
+            stylingTip?: string;
+          };
+          return Response.json({
+            provider: "workers-ai",
+            recommendedSize: parsed.recommendedSize || currentSize,
+            fitScaleSuggestion: Math.min(1.18, Math.max(0.85, Number(parsed.fitScaleSuggestion) || 1.0)),
+            fitNote: parsed.fitNote || "Estimated fit based on garment category.",
+            stylingTip: parsed.stylingTip || "Keep accessories minimal.",
+          }) as unknown as CfResponse;
+        }
+
+        return Response.json({
+          provider: "local-fallback",
+          recommendedSize: currentSize,
+          fitScaleSuggestion: 1.0,
+          fitNote: "Standard shoulder-to-hip alignment ready.",
+          stylingTip: "Pair with clean monochrome layers.",
+        }) as unknown as CfResponse;
+      } catch (err) {
+        return Response.json(
+          { error: err instanceof Error ? err.message : "Live fit AI check failed." },
+          { status: 500 }
+        ) as unknown as CfResponse;
+      }
+    }
+
     if (url.pathname === "/api/stylist" && request.method === "POST") {
       let prompt = "";
       let opaqueConversationId: string | undefined;
