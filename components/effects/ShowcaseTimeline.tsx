@@ -68,9 +68,9 @@ export function ShowcaseTimeline() {
   return (
     <section
       aria-label="PURASK 8-Effect Visual Showcase"
-      className="border-b border-industrial/20 bg-obsidian py-16 sm:py-24"
+      className="border-b border-industrial/20 bg-obsidian py-10 sm:py-24"
     >
-      <Container className="space-y-16">
+      <Container className="space-y-10 sm:space-y-16">
         {/* 1. Particle Portrait */}
         <div className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-4">

@@ -177,7 +177,7 @@ export function ThreeDParallax({
         const t = e.touches[0];
         if (t) handleMove(t.clientX, t.clientY);
       }}
-      className="relative h-[78svh] min-h-[460px] w-full overflow-hidden border border-industrial/30 bg-obsidian"
+      className="relative h-[48svh] min-h-[300px] w-full touch-pan-y overflow-hidden border border-industrial/30 bg-obsidian sm:h-[78svh] sm:min-h-[460px]"
     >
       {reducedMotion || !webglReady ? (
         <div className="relative h-full w-full">

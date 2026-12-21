@@ -13,6 +13,7 @@ import { SectionLabel } from "@/components/ui/SectionLabel";
 import { DemoBadge } from "@/components/ui/Badge";
 import { ProductCard } from "./ProductCard";
 import { Footer } from "@/components/layout/Footer";
+import { ShowcaseTimeline } from "@/components/effects/ShowcaseTimeline";
 
 const CATEGORY_IMAGES: Record<string, string> = {
   "Oversized T-shirts": IMAGE_REGISTRY.products.oversizedTee,
@@ -149,7 +150,7 @@ export function StorefrontSections() {
               VIEW ALL →
             </Link>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
             {newDrops.map((prod) => (
               <ProductCard key={prod.id} product={prod} />
             ))}
@@ -166,12 +167,12 @@ export function StorefrontSections() {
               SHOP BY CATEGORY
             </h3>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+          <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 no-scrollbar sm:grid sm:grid-cols-4 sm:gap-4 sm:overflow-visible sm:pb-0">
             {PRODUCT_CATEGORIES.map((cat) => (
               <Link
                 key={cat}
                 href={`/shop?category=${encodeURIComponent(cat)}`}
-                className="group relative aspect-[4/5] overflow-hidden border border-industrial/25 bg-graphite"
+                className="group relative aspect-[4/5] w-[62vw] shrink-0 snap-start overflow-hidden border border-industrial/25 bg-graphite sm:w-auto"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -209,7 +210,7 @@ export function StorefrontSections() {
               SHOP BESTSELLERS →
             </Link>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
             {bestsellers.map((prod) => (
               <ProductCard key={prod.id} product={prod} />
             ))}
@@ -217,8 +218,9 @@ export function StorefrontSections() {
         </Container>
       </section>
 
-      {/* 5. THE PURASK EDIT — Editorial Campaign */}
-      <section className="border-b border-industrial/20 py-16 sm:py-24">
+      {/* 5. THE PURASK EDIT — 8-Effect Visual Showcase & Editorial Campaign */}
+      <ShowcaseTimeline />
+      <section className="border-b border-industrial/20 py-14 sm:py-24">
         <Container>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="relative aspect-[16/10] overflow-hidden border border-industrial/25 lg:col-span-8">
@@ -320,7 +322,7 @@ export function StorefrontSections() {
               VIEW DROPS →
             </Link>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
             {limitedDrops.map((prod) => (
               <ProductCard key={prod.id} product={prod} />
             ))}

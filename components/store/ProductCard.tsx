@@ -72,22 +72,24 @@ export function ProductCard({ product }: ProductCardProps) {
         </button>
 
         {/* Quick actions bar */}
-        <div className="absolute inset-x-2.5 bottom-2.5 flex gap-1.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+        <div className="absolute inset-x-1.5 bottom-1.5 flex gap-1 opacity-100 transition-opacity sm:inset-x-2.5 sm:bottom-2.5 sm:gap-1.5 sm:opacity-0 sm:group-hover:opacity-100">
           <button
             type="button"
             onClick={() => setSelectedProduct(product)}
-            className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 border border-chrome/50 bg-obsidian/90 px-2 text-[9px] font-semibold uppercase tracking-[0.18em] text-bone backdrop-blur-sm hover:border-bone"
+            aria-label={`Quick view ${product.name}`}
+            className="inline-flex min-h-[34px] flex-1 cursor-pointer items-center justify-center gap-1 border border-chrome/50 bg-obsidian/90 px-1.5 text-[8px] font-semibold uppercase tracking-[0.14em] text-bone backdrop-blur-sm hover:border-bone sm:min-h-[38px] sm:px-2 sm:text-[9px]"
           >
-            <Eye className="h-3.5 w-3.5" />
-            <span>VIEW</span>
+            <Eye className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden sm:inline">VIEW</span>
           </button>
           {canTryOn && (
             <Link
               href={`/live-fit?id=${product.id}`}
-              className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 border border-burgundy bg-obsidian/90 px-2 text-[9px] font-bold uppercase tracking-[0.18em] text-bone backdrop-blur-sm hover:bg-burgundy"
+              aria-label={`Try on ${product.name}`}
+              className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1 border border-burgundy bg-obsidian/90 px-1.5 text-[8px] font-bold uppercase tracking-[0.14em] text-bone backdrop-blur-sm hover:bg-burgundy sm:min-h-[38px] sm:px-2 sm:text-[9px]"
             >
-              <Camera className="h-3.5 w-3.5" />
-              <span>TRY ON</span>
+              <Camera className="h-3.5 w-3.5 shrink-0" />
+              <span>TRY</span>
             </Link>
           )}
           <button
@@ -95,23 +97,24 @@ export function ProductCard({ product }: ProductCardProps) {
             onClick={() =>
               addToCart(product, defaultColor.name, defaultColor.hex, defaultSize)
             }
-            className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 bg-bone px-2 text-[9px] font-bold uppercase tracking-[0.18em] text-obsidian hover:bg-chrome"
+            aria-label={`Add ${product.name} to bag`}
+            className="inline-flex min-h-[34px] flex-1 cursor-pointer items-center justify-center gap-1 bg-bone px-1.5 text-[8px] font-bold uppercase tracking-[0.14em] text-obsidian hover:bg-chrome sm:min-h-[38px] sm:px-2 sm:text-[9px]"
           >
-            <ShoppingBag className="h-3.5 w-3.5" />
+            <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
             <span>ADD</span>
           </button>
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[9px] uppercase tracking-[0.24em] text-industrial">
-            <span>{product.category}</span>
-            <span>{product.code}</span>
+      <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-4">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[8px] uppercase tracking-[0.18em] text-industrial sm:text-[9px] sm:tracking-[0.24em]">
+            <span className="truncate">{product.category}</span>
+            <span className="hidden sm:inline">{product.code}</span>
           </div>
           <Link
             href={`/product?id=${product.id}`}
-            className="block font-[family-name:var(--font-condensed)] text-lg font-bold uppercase tracking-[0.05em] text-bone hover:text-chrome"
+            className="block line-clamp-2 font-[family-name:var(--font-condensed)] text-sm font-bold uppercase tracking-[0.04em] text-bone hover:text-chrome sm:text-lg sm:tracking-[0.05em]"
           >
             {product.name}
           </Link>

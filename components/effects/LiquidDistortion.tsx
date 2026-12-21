@@ -169,7 +169,7 @@ export function LiquidDistortion({
         const t = e.touches[0];
         if (t) updatePointer(t.clientX, t.clientY);
       }}
-      className="relative h-[56svh] min-h-[340px] w-full overflow-hidden border border-industrial/30 bg-obsidian"
+      className="relative h-[44svh] min-h-[280px] w-full touch-pan-y overflow-hidden border border-industrial/30 bg-obsidian sm:h-[56svh] sm:min-h-[340px]"
     >
       {reducedMotion ? (
         // eslint-disable-next-line @next/next/no-img-element

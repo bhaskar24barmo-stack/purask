@@ -123,7 +123,7 @@ export function SpiralGallery() {
   return (
     <div
       ref={containerRef}
-      className="relative h-[70svh] min-h-[440px] w-full overflow-hidden border border-industrial/30 bg-obsidian"
+      className="relative h-[52svh] min-h-[340px] w-full touch-pan-y overflow-hidden border border-industrial/30 bg-obsidian sm:h-[70svh] sm:min-h-[440px]"
     >
       {reducedMotion ? (
         <div className="grid h-full grid-cols-2 gap-3 p-4 sm:grid-cols-4">

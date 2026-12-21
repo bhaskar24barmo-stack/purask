@@ -3,7 +3,9 @@
 import { usePathname } from "next/navigation";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { CartDrawer } from "@/components/universe/CartDrawer";
+import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
 export function LayoutChrome({ children }: { children: ReactNode }) {
@@ -14,10 +16,17 @@ export function LayoutChrome({ children }: { children: ReactNode }) {
   return (
     <>
       {!isHome && !isLiveFit && <Header />}
-      <main id="main-content" className="flex-1">
+      <main
+        id="main-content"
+        className={cn(
+          "flex-1",
+          !isLiveFit && "pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0"
+        )}
+      >
         {children}
       </main>
       {!isHome && !isLiveFit && <Footer />}
+      <MobileBottomNav />
       <CartDrawer />
     </>
   );

@@ -212,7 +212,7 @@ export function ParticlePortrait({
           -(((e.clientY - rect.top) / rect.height) * 2 - 1)
         );
       }}
-      className="relative h-[62svh] min-h-[360px] w-full overflow-hidden border border-industrial/30 bg-obsidian"
+      className="relative h-[46svh] min-h-[290px] w-full touch-pan-y overflow-hidden border border-industrial/30 bg-obsidian sm:h-[62svh] sm:min-h-[360px]"
     >
       {reducedMotion ? (
         // eslint-disable-next-line @next/next/no-img-element
