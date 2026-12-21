@@ -10,7 +10,6 @@ import { IMAGE_REGISTRY } from "@/lib/image-registry";
 import { useUniverse } from "@/lib/universe-store";
 import { Container } from "@/components/ui/Container";
 import { SectionLabel } from "@/components/ui/SectionLabel";
-import { DemoBadge } from "@/components/ui/Badge";
 import { ProductCard } from "./ProductCard";
 import { Footer } from "@/components/layout/Footer";
 import { ShowcaseTimeline } from "@/components/effects/ShowcaseTimeline";
@@ -24,6 +23,7 @@ const CATEGORY_IMAGES: Record<string, string> = {
   "Cargo Pants": IMAGE_REGISTRY.products.cargoBaggy,
   "Baggy Jeans": IMAGE_REGISTRY.products.womenStreet,
   Sweatshirts: IMAGE_REGISTRY.products.minimalistTee,
+  "Co-ord Sets & Tracksuits": IMAGE_REGISTRY.campaigns.darkLuxury,
   Accessories: IMAGE_REGISTRY.details.flatlayPack,
   "Limited Edition Drops": IMAGE_REGISTRY.products.vintageGrunge,
 };
@@ -32,9 +32,14 @@ export function StorefrontSections() {
   const router = useRouter();
   const { products, banners } = useUniverse();
   const [query, setQuery] = useState("");
+  const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [newsletterMsg, setNewsletterMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const newDrops = products.filter((p) => p.isNewArrival).slice(0, 4);
-  const bestsellers = products.filter((p) => p.isBestseller).slice(0, 4);
+  const newDropIds = new Set(newDrops.map((p) => p.id));
+  const bestsellers = products
+    .filter((p) => !newDropIds.has(p.id) && !p.isLimitedDrop)
+    .slice(0, 4);
   const limitedDrops = products.filter((p) => p.isLimitedDrop).slice(0, 4);
   const activeBanner = banners.find((b) => b.active);
 
@@ -52,22 +57,17 @@ export function StorefrontSections() {
         </div>
       )}
 
-      {/* 1. HERO — BEYOND THE ORDINARY. */}
-      <section className="border-b border-industrial/20 pb-16 pt-28 sm:pb-24 sm:pt-32">
+      {/* 02. HERO — BEYOND THE ORDINARY. */}
+      <section className="border-b border-industrial/20 pb-14 pt-24 sm:pb-24 sm:pt-32">
         <Container>
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-7">
-              <div className="flex items-center gap-3">
-                <SectionLabel>{brand.established} {"//"} MAIN STORE</SectionLabel>
-                <DemoBadge />
-              </div>
+              <SectionLabel>{brand.established} {"//"} CONCRETE & CHROME</SectionLabel>
               <h2 className="font-[family-name:var(--font-condensed)] text-5xl font-bold uppercase leading-[0.92] tracking-[0.06em] text-bone sm:text-7xl">
                 {brand.tagline}
               </h2>
               <p className="max-w-xl text-sm leading-relaxed text-chrome">
-                Dark luxury silhouettes engineered for independent Gen-Z street
-                culture. Browse ready-to-wear drops or step into the PURASK
-                Customization Studio.
+                A NEW EXPRESSION OF STREET CULTURE. DESIGNED TO STAND APART.
               </p>
 
               <form onSubmit={handleSearch} className="flex max-w-md border border-industrial/40 bg-graphite/60">
@@ -94,16 +94,12 @@ export function StorefrontSections() {
 
               <div className="flex flex-wrap gap-3 pt-1">
                 <VenomButton href="/shop" variant="bone">
-                  <span>SHOP ALL DROPS</span>
+                  <span>EXPLORE COLLECTION</span>
                   <ArrowRight className="h-4 w-4" />
-                </VenomButton>
-                <VenomButton href="/live-fit" variant="burgundy">
-                  <Camera className="h-4 w-4" />
-                  <span>TRY ON LIVE</span>
                 </VenomButton>
                 <VenomButton href="/studio" variant="chrome">
                   <Sparkles className="h-4 w-4" />
-                  <span>CUSTOMIZE</span>
+                  <span>ENTER PURASK STUDIO</span>
                 </VenomButton>
               </div>
             </div>
@@ -120,9 +116,9 @@ export function StorefrontSections() {
         <Container>
           <div className="mb-8 flex items-end justify-between gap-4">
             <div className="space-y-2">
-              <SectionLabel>02 // NEW DROP</SectionLabel>
+              <SectionLabel>03 // NEW COLLECTION</SectionLabel>
               <h3 className="font-[family-name:var(--font-condensed)] text-3xl font-bold uppercase tracking-[0.06em] sm:text-4xl">
-                LATEST COLLECTION
+                THE NEW DROP.
               </h3>
             </div>
             <Link
@@ -287,14 +283,51 @@ export function StorefrontSections() {
         </Container>
       </section>
 
-      {/* 7. LIMITED EDITION */}
+      {/* 08. LIVE VIRTUAL TRY-ON */}
+      <section className="border-b border-industrial/20 bg-graphite/25 py-12 sm:py-20">
+        <Container>
+          <div className="grid grid-cols-1 items-center gap-8 border border-industrial/30 bg-obsidian p-6 sm:p-10 lg:grid-cols-12">
+            <div className="space-y-4 lg:col-span-7">
+              <SectionLabel>08 // PURASK LIVE FIT</SectionLabel>
+              <h3 className="font-[family-name:var(--font-condensed)] text-3xl font-bold uppercase tracking-[0.06em] sm:text-5xl">
+                LIVE VIRTUAL TRY-ON
+              </h3>
+              <p className="max-w-xl text-sm leading-relaxed text-chrome">
+                Preview PURASK upper-body, lower-body, and full-body co-ord
+                silhouettes directly over your live camera feed using local,
+                privacy-first MediaPipe pose tracking—zero footage uploaded.
+              </p>
+              <VenomButton href="/live-fit" variant="burgundy">
+                <Camera className="h-4 w-4" />
+                <span>OPEN FITTING ROOM</span>
+              </VenomButton>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center text-[10px] uppercase tracking-[0.18em] text-chrome lg:col-span-5">
+              <div className="border border-industrial/25 bg-graphite/40 p-4">
+                <p className="font-bold text-bone">UPPER BODY</p>
+                <p className="mt-1 text-industrial">Tees & Hoodies</p>
+              </div>
+              <div className="border border-industrial/25 bg-graphite/40 p-4">
+                <p className="font-bold text-bone">LOWER BODY</p>
+                <p className="mt-1 text-industrial">Cargos & Denim</p>
+              </div>
+              <div className="border border-industrial/25 bg-graphite/40 p-4">
+                <p className="font-bold text-bone">FULL SET</p>
+                <p className="mt-1 text-industrial">Co-ord Sets</p>
+              </div>
+            </div>
+          </div>
+        </Container>
+      </section>
+
+      {/* 09. LIMITED EDITION ARCHIVE */}
       <section className="border-b border-industrial/20 py-16 sm:py-20">
         <Container>
           <div className="mb-8 flex items-end justify-between gap-4">
             <div className="space-y-2">
-              <SectionLabel>07 // ARCHIVE</SectionLabel>
+              <SectionLabel>09 // LIMITED EDITION</SectionLabel>
               <h3 className="font-[family-name:var(--font-condensed)] text-3xl font-bold uppercase tracking-[0.06em] sm:text-4xl">
-                LIMITED EDITION DROPS
+                THE ARCHIVE.
               </h3>
             </div>
             <Link
@@ -312,7 +345,7 @@ export function StorefrontSections() {
         </Container>
       </section>
 
-      {/* 8. BRAND STORY */}
+      {/* 10. BRAND MANIFESTO */}
       <section className="border-b border-industrial/20 py-16 sm:py-24">
         <Container>
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
@@ -325,7 +358,7 @@ export function StorefrontSections() {
               />
             </div>
             <div className="space-y-4 lg:col-span-7">
-              <SectionLabel>08 // BRAND STORY</SectionLabel>
+              <SectionLabel>10 // BRAND MANIFESTO</SectionLabel>
               <h3 className="font-[family-name:var(--font-condensed)] text-3xl font-bold uppercase tracking-[0.06em] sm:text-5xl">
                 {brand.secondaryLine}
               </h3>
@@ -345,7 +378,69 @@ export function StorefrontSections() {
         </Container>
       </section>
 
-      {/* 9. NEWSLETTER & 10. FOOTER */}
+      {/* 11. NEWSLETTER */}
+      <section className="border-b border-industrial/20 bg-graphite/30 py-14 sm:py-20">
+        <Container>
+          <div className="mx-auto max-w-xl space-y-4 text-center">
+            <SectionLabel>11 // DISPATCH</SectionLabel>
+            <h3 className="font-[family-name:var(--font-condensed)] text-3xl font-bold uppercase tracking-[0.06em] sm:text-5xl">
+              ENTER THE PURASK WORLD.
+            </h3>
+            <p className="text-xs leading-relaxed text-chrome">
+              Receive drop dispatches and studio releases.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const clean = newsletterEmail.trim();
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+                  setNewsletterMsg({
+                    ok: false,
+                    text: "Enter a valid email address.",
+                  });
+                  return;
+                }
+                setNewsletterMsg({
+                  ok: true,
+                  text: "Email validated locally. Live newsletter provider is not yet connected.",
+                });
+              }}
+              className="flex border border-industrial/40 bg-obsidian"
+            >
+              <label htmlFor="newsletter-email" className="sr-only">
+                Email address
+              </label>
+              <input
+                id="newsletter-email"
+                type="email"
+                value={newsletterEmail}
+                onChange={(e) => setNewsletterEmail(e.target.value)}
+                placeholder="ENTER YOUR EMAIL"
+                className="min-h-[46px] flex-1 bg-transparent px-4 text-xs uppercase tracking-[0.18em] text-bone placeholder:text-industrial focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="min-h-[46px] cursor-pointer bg-bone px-5 text-[10px] font-bold uppercase tracking-[0.22em] text-obsidian hover:bg-chrome"
+              >
+                SUBSCRIBE
+              </button>
+            </form>
+            {newsletterMsg && (
+              <p
+                className={
+                  newsletterMsg.ok
+                    ? "text-[11px] uppercase tracking-[0.16em] text-chrome"
+                    : "text-[11px] uppercase tracking-[0.16em] text-burgundy-hover"
+                }
+              >
+                {newsletterMsg.text}
+              </p>
+            )}
+          </div>
+        </Container>
+      </section>
+
+      {/* 12. FOOTER */}
       <Footer />
     </div>
   );

@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 :root {
-  --color-obsidian: #080808;
+  --color-obsidian: #090909;
   --color-graphite: #171717;
   --color-bone: #f1f0ec;
-  --color-industrial: #6e6e6e;
-  --color-chrome: #c8c8c8;
+  --color-industrial: #777777;
+  --color-chrome: #c7c7c7;
   --color-burgundy: #791e29;
   --color-burgundy-hover: #912432;
 }

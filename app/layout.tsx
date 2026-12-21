@@ -30,6 +30,11 @@ const spaceGrotesk = Space_Grotesk({
 export const metadata: Metadata = {
   title: `${brand.name} — ${brand.tagline}`,
   description: `${brand.descriptor.join(" / ")}. ${brand.secondaryLine}`,
+  openGraph: {
+    title: `${brand.name} — ${brand.tagline}`,
+    description: `${brand.descriptor.join(" / ")}. ${brand.secondaryLine}`,
+    type: "website",
+  },
 };
 
 export const viewport: Viewport = {

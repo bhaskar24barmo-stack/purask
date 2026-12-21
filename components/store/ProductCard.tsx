@@ -50,11 +50,6 @@ export function ProductCard({ product }: ProductCardProps) {
               LIMITED
             </span>
           )}
-          {product.stockDemo <= 15 && (
-            <span className="bg-obsidian/90 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-chrome">
-              ONLY {product.stockDemo} LEFT (DEMO)
-            </span>
-          )}
         </div>
 
         <button
@@ -122,8 +117,7 @@ export function ProductCard({ product }: ProductCardProps) {
 
         <div className="mt-3 flex items-center justify-between border-t border-industrial/20 pt-2.5">
           <span className="text-xs font-semibold tracking-[0.14em] text-bone">
-            {formatInr(product.priceInr)}{" "}
-            <span className="text-[9px] text-industrial">DEMO</span>
+            {formatInr(product.priceInr)}
           </span>
           <div className="flex items-center gap-1">
             {product.colors.slice(0, 4).map((c) => (
