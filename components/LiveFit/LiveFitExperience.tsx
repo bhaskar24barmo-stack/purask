@@ -170,7 +170,7 @@ export function LiveFitExperience() {
           },
           tryOn: {
             tryOnImageUrl: item.cutoutImage ?? `/tryon/cutouts/${item.id}.png`,
-            tryOnModelUrl: item.model ?? `/tryon/models/${item.id}.glb`,
+            tryOnModelUrl: `/tryon/models/${item.id}.glb`,
           },
         }));
         setArchiveProducts(mapped);
@@ -317,11 +317,16 @@ export function LiveFitExperience() {
     }
 
     if (activeLower) {
-      void loadTransparentGarmentSprite(activeLower.images.front)
+      void loadTransparentGarmentSprite(activeLower.tryOn?.tryOnImageUrl ?? activeLower.images.front)
         .then((sprite) => {
-          if (!cancelled) lowerSpriteRef.current = sprite;
+          if (!cancelled) {
+            lowerSpriteRef.current = sprite;
+            setGarmentStatus("READY");
+          }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setGarmentStatus("ERROR");
+        });
     } else {
       lowerSpriteRef.current = null;
     }
@@ -329,10 +334,16 @@ export function LiveFitExperience() {
     if (activeFullBody) {
       loadTransparentGarmentSprite(activeFullBody.tryOn?.tryOnImageUrl ?? activeFullBody.images.front)
         .then((sprite) => {
-          if (!cancelled) fullBodySpriteRef.current = sprite;
+          if (!cancelled) {
+            fullBodySpriteRef.current = sprite;
+            setGarmentStatus("READY");
+          }
         })
         .catch(() => {
-          if (!cancelled) fullBodySpriteRef.current = null;
+          if (!cancelled) {
+            fullBodySpriteRef.current = null;
+            setGarmentStatus("ERROR");
+          }
         });
     } else {
       fullBodySpriteRef.current = null;
@@ -473,7 +484,7 @@ export function LiveFitExperience() {
                 // Run ImageSegmenter every 3rd pose frame on mobile
                 const seg = segmenterRef.current;
                 segFrameCountRef.current += 1;
-                if (seg && useBodyMaskRef.current && segFrameCountRef.current % 3 === 1) {
+                if (seg && useBodyMaskRef.current && segFrameCountRef.current % 6 === 1) {
                   try {
                     const segRes = seg.segmentForVideo(video, now);
                     const mask = segRes.categoryMask;
@@ -543,7 +554,7 @@ export function LiveFitExperience() {
 
                 // Run HandLandmarker every 2nd pose frame
                 const handLm = handLandmarkerRef.current;
-                if (handLm && segFrameCountRef.current % 2 === 1) {
+                if (handLm && segFrameCountRef.current % 4 === 1) {
                   try {
                     lastHandsRef.current = extractHandLandmarks(handLm, video, now);
                   } catch {

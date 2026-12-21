@@ -83,15 +83,15 @@ export async function initBodyTracking(): Promise<{
       let delegate: "GPU" | "CPU" = "GPU";
       let landmarker: PoseLandmarker | null = null;
 
-      for (const modelUrl of [POSE_FULL_MODEL_URL, POSE_LITE_MODEL_URL]) {
+      for (const modelUrl of [POSE_LITE_MODEL_URL, POSE_FULL_MODEL_URL]) {
         try {
           landmarker = await PoseLandmarker.createFromOptions(vision, {
             baseOptions: { modelAssetPath: modelUrl, delegate: "GPU" },
             runningMode: "VIDEO",
             numPoses: 1,
-            minPoseDetectionConfidence: 0.45,
-            minPosePresenceConfidence: 0.45,
-            minTrackingConfidence: 0.45,
+            minPoseDetectionConfidence: 0.4,
+            minPosePresenceConfidence: 0.4,
+            minTrackingConfidence: 0.4,
           });
           delegate = "GPU";
           break;
@@ -101,9 +101,9 @@ export async function initBodyTracking(): Promise<{
               baseOptions: { modelAssetPath: modelUrl, delegate: "CPU" },
               runningMode: "VIDEO",
               numPoses: 1,
-              minPoseDetectionConfidence: 0.45,
-              minPosePresenceConfidence: 0.45,
-              minTrackingConfidence: 0.45,
+              minPoseDetectionConfidence: 0.4,
+              minPosePresenceConfidence: 0.4,
+              minTrackingConfidence: 0.4,
             });
             delegate = "CPU";
             break;
@@ -113,30 +113,20 @@ export async function initBodyTracking(): Promise<{
         }
       }
       if (!landmarker) {
-        throw new Error("Unable to load PoseLandmarker Full or Lite model.");
+        throw new Error("Unable to load PoseLandmarker Lite or Full model.");
       }
 
       let segmenter: ImageSegmenter | null = null;
-      let isMulticlass = false;
+      const isMulticlass = false;
       try {
         segmenter = await ImageSegmenter.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: MULTICLASS_SEGMENTER_URL, delegate },
+          baseOptions: { modelAssetPath: SEGMENTER_MODEL_URL, delegate },
           runningMode: "VIDEO",
           outputCategoryMask: true,
           outputConfidenceMasks: false,
         });
-        isMulticlass = true;
       } catch {
-        try {
-          segmenter = await ImageSegmenter.createFromOptions(vision, {
-            baseOptions: { modelAssetPath: SEGMENTER_MODEL_URL, delegate },
-            runningMode: "VIDEO",
-            outputCategoryMask: true,
-            outputConfidenceMasks: false,
-          });
-        } catch {
-          segmenter = null;
-        }
+        segmenter = null;
       }
 
       let handLandmarker: HandLandmarker | null = null;

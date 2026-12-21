@@ -364,16 +364,21 @@ export function drawGarmentWarpedOnBody(
     const lsY = mapY(landmarks.leftShoulder.y);
     const rsX = mapX(landmarks.rightShoulder.x);
     const rsY = mapY(landmarks.rightShoulder.y);
-    const lhX = mapX(landmarks.leftHip.x);
-    const lhY = mapY(landmarks.leftHip.y);
-    const rhX = mapX(landmarks.rightHip.x);
-    const rhY = mapY(landmarks.rightHip.y);
-
     const shoulderSpan = Math.hypot(rsX - lsX, rsY - lsY);
+    const shoulderMidX = (lsX + rsX) * 0.5;
+    const shoulderMidY = (lsY + rsY) * 0.5;
+
+    const hipsVisible =
+      (landmarks.leftHip.visibility ?? 0) > 0.35 &&
+      (landmarks.rightHip.visibility ?? 0) > 0.35;
+    const lhX = hipsVisible ? mapX(landmarks.leftHip.x) : shoulderMidX - shoulderSpan * 0.44;
+    const lhY = hipsVisible ? mapY(landmarks.leftHip.y) : shoulderMidY + shoulderSpan * 1.42;
+    const rhX = hipsVisible ? mapX(landmarks.rightHip.x) : shoulderMidX + shoulderSpan * 0.44;
+    const rhY = hipsVisible ? mapY(landmarks.rightHip.y) : shoulderMidY + shoulderSpan * 1.42;
+
     const yawZ = (landmarks.rightShoulder.z ?? 0) - (landmarks.leftShoulder.z ?? 0);
     const yawScale = Math.max(0.65, Math.min(1.0, Math.cos(yawZ * 2.1)));
     const hipSpan = Math.max(shoulderSpan * 0.78, Math.hypot(rhX - lhX, rhY - lhY));
-    const shoulderMidY = (lsY + rsY) * 0.5;
     const hipMidY = (lhY + rhY) * 0.5;
     const torsoH = Math.max(shoulderSpan * 1.25, hipMidY - shoulderMidY);
 
@@ -383,7 +388,7 @@ export function drawGarmentWarpedOnBody(
     const kneeMidX = (mapX(landmarks.leftKnee.x) + mapX(landmarks.rightKnee.x)) * 0.5;
     const kneeMidY = (mapY(landmarks.leftKnee.y) + mapY(landmarks.rightKnee.y)) * 0.5;
 
-    targetTopCx = (lsX + rsX) * 0.5;
+    targetTopCx = shoulderMidX;
     targetTopCy = shoulderMidY - shoulderSpan * 0.06;
     targetTopW = shoulderSpan * 1.85 * yawScale * scaleAdjust;
 
