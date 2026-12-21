@@ -567,9 +567,27 @@ export function LiveFitExperience() {
 
       const rawGarment =
         primaryProduct.tryOn?.tryOnImageUrl ?? primaryProduct.images.front;
-      const garmentImage = rawGarment.startsWith("http")
+      let garmentImage = rawGarment.startsWith("http")
         ? rawGarment
         : `${window.location.origin}${rawGarment}`;
+
+      // Convert local garment image to data URI in browser to avoid Worker self-fetch issues
+      if (!rawGarment.startsWith("data:")) {
+        try {
+          const gRes = await fetch(garmentImage);
+          if (gRes.ok) {
+            const gBlob = await gRes.blob();
+            garmentImage = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result));
+              reader.onerror = () => reject(new Error("Failed to read garment blob"));
+              reader.readAsDataURL(gBlob);
+            });
+          }
+        } catch {
+          // Fall back to resolved URL handled by env.ASSETS.fetch in Worker
+        }
+      }
 
       const startRes = await runAiVirtualTryOn({
         modelImage,
@@ -1103,7 +1121,7 @@ export function LiveFitExperience() {
             </button>
 
             <p className="text-[9px] font-semibold uppercase tracking-[0.26em] text-chrome">
-              FASHN AI VIRTUAL TRY-ON (tryon-v1.6)
+              PURASK AI VIRTUAL TRY-ON (FREE IDM-VTON)
             </p>
             <h3 className="mt-1 font-[family-name:var(--font-condensed)] text-2xl font-bold uppercase">
               {primaryProduct.name}

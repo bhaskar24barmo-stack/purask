@@ -12,7 +12,11 @@ import type {
 } from "@cloudflare/workers-types";
 import type { OTLPSink } from "agents/observability";
 
-async function imageInputToBlob(input: string): Promise<Blob> {
+async function imageInputToBlob(
+  input: string,
+  assets: Fetcher,
+  origin: string
+): Promise<Blob> {
   if (input.startsWith("data:")) {
     const [header, b64] = input.split(",");
     const mime = header.match(/data:([^;]+)/)?.[1] ?? "image/jpeg";
@@ -21,8 +25,13 @@ async function imageInputToBlob(input: string): Promise<Blob> {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new Blob([bytes], { type: mime });
   }
-  const res = await fetch(input);
-  if (!res.ok) throw new Error(`Failed to fetch image (${res.status})`);
+  const resolved = input.startsWith("/") ? `${origin}${input}` : input;
+  if (resolved.startsWith(origin)) {
+    const assetRes = await assets.fetch(resolved);
+    if (assetRes.ok) return (await assetRes.blob()) as unknown as Blob;
+  }
+  const res = await fetch(resolved);
+  if (!res.ok) throw new Error(`Failed to fetch image (${res.status}) from ${resolved}`);
   return await res.blob();
 }
 
@@ -96,8 +105,8 @@ const worker: ExportedHandler<Env> = {
       // 2. Free Tier: Hugging Face Space yisol/IDM-VTON (Gradio 4 HTTP API)
       try {
         const [personBlob, garmentBlob] = await Promise.all([
-          imageInputToBlob(payload.modelImage),
-          imageInputToBlob(payload.garmentImage),
+          imageInputToBlob(payload.modelImage, env.ASSETS, url.origin),
+          imageInputToBlob(payload.garmentImage, env.ASSETS, url.origin),
         ]);
 
         const form = new FormData();
