@@ -37,29 +37,47 @@ export async function loadTransparentGarmentSprite(
     const w = canvas.width;
     const h = canvas.height;
 
-    // Sample all 4 corners to handle slight studio lighting gradients
-    const corners = [
-      0,
-      (w - 1) * 4,
-      (h - 1) * w * 4,
-      ((h - 1) * w + (w - 1)) * 4,
-    ];
-    const samples = corners.map((idx) => [px[idx], px[idx + 1], px[idx + 2]]);
+    // Edge-connected flood-fill backdrop removal so dark interior garment pixels are preserved
+    const bgR = px[0];
+    const bgG = px[1];
+    const bgB = px[2];
+    const visited = new Uint8Array(w * h);
+    const queue = new Int32Array(w * h);
+    let head = 0;
+    let tail = 0;
 
-    for (let i = 0; i < px.length; i += 4) {
-      let minDist = Infinity;
-      for (const s of samples) {
-        const dr = px[i] - s[0];
-        const dg = px[i + 1] - s[1];
-        const db = px[i + 2] - s[2];
-        const d = Math.sqrt(dr * dr + dg * dg + db * db);
-        if (d < minDist) minDist = d;
+    const pushIfBg = (x: number, y: number) => {
+      if (x < 0 || x >= w || y < 0 || y >= h) return;
+      const p = y * w + x;
+      if (visited[p]) return;
+      const i = p * 4;
+      const dr = px[i] - bgR;
+      const dg = px[i + 1] - bgG;
+      const db = px[i + 2] - bgB;
+      if (dr * dr + dg * dg + db * db < 38 * 38) {
+        visited[p] = 1;
+        queue[tail++] = p;
       }
-      if (minDist < 30) {
-        px[i + 3] = 0;
-      } else if (minDist < 54) {
-        px[i + 3] = Math.round(((minDist - 30) / 24) * 255);
-      }
+    };
+
+    for (let x = 0; x < w; x++) {
+      pushIfBg(x, 0);
+      pushIfBg(x, h - 1);
+    }
+    for (let y = 0; y < h; y++) {
+      pushIfBg(0, y);
+      pushIfBg(w - 1, y);
+    }
+
+    while (head < tail) {
+      const p = queue[head++];
+      px[p * 4 + 3] = 0;
+      const x = p % w;
+      const y = (p - x) / w;
+      pushIfBg(x + 1, y);
+      pushIfBg(x - 1, y);
+      pushIfBg(x, y + 1);
+      pushIfBg(x, y - 1);
     }
     ctx.putImageData(data, 0, 0);
   } catch {
@@ -320,6 +338,16 @@ export function drawGarmentWarpedOnBody(
         w,
         stripDstH + 1.5
       );
+
+      // Subtle cylindrical edge shading so garment contours to torso
+      const shade = targetCtx.createLinearGradient(-w * 0.5, 0, w * 0.5, 0);
+      shade.addColorStop(0, "rgba(0,0,0,0.22)");
+      shade.addColorStop(0.18, "rgba(0,0,0,0)");
+      shade.addColorStop(0.82, "rgba(0,0,0,0)");
+      shade.addColorStop(1, "rgba(0,0,0,0.22)");
+      targetCtx.fillStyle = shade;
+      targetCtx.fillRect(-w * 0.5, 0, w, stripDstH + 1.5);
+
       targetCtx.restore();
     }
   };

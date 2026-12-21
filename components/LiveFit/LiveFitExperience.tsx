@@ -129,7 +129,7 @@ export function LiveFitExperience() {
   );
   const [scaleAdjust, setScaleAdjust] = useState(1.0);
   const [poseEnabled, setPoseEnabled] = useState(true);
-  const [showSkeleton, setShowSkeleton] = useState(true);
+  const [showSkeleton, setShowSkeleton] = useState(false);
   const [useBodyMask, setUseBodyMask] = useState(true);
   const [debugOpen, setDebugOpen] = useState(false);
   const [renderMode, setRenderMode] = useState<"warp" | "3d">("warp");
@@ -177,6 +177,8 @@ export function LiveFitExperience() {
   const landmarkerRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["landmarker"] | null>(null);
   const segmenterRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["segmenter"] | null>(null);
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const activeMaskRef = useRef<HTMLCanvasElement | null>(null);
+  const segFrameCountRef = useRef(0);
   const scaleAdjustRef = useRef(scaleAdjust);
   const sizeRef = useRef(size);
   const poseEnabledRef = useRef(poseEnabled);
@@ -365,9 +367,10 @@ export function LiveFitExperience() {
                 if (renderModeRef.current === "3d") {
                   setFitTransform(fitRef.current);
                 } else {
-                  let activeMask: HTMLCanvasElement | null = null;
+                  // Run ImageSegmenter every 3rd pose frame on mobile to keep live FPS smooth
                   const seg = segmenterRef.current;
-                  if (seg && useBodyMaskRef.current) {
+                  segFrameCountRef.current += 1;
+                  if (seg && useBodyMaskRef.current && segFrameCountRef.current % 3 === 1) {
                     try {
                       const segRes = seg.segmentForVideo(video, now);
                       const mask = segRes.categoryMask;
@@ -405,18 +408,19 @@ export function LiveFitExperience() {
                               fctx.translate(mw, 0);
                               fctx.scale(-1, 1);
                               fctx.drawImage(mc, 0, 0);
-                              activeMask = flipped;
+                              activeMaskRef.current = flipped;
                             }
                           } else {
-                            activeMask = mc;
+                            activeMaskRef.current = mc;
                           }
                         }
                         mask.close();
                       }
                     } catch {
-                      activeMask = null;
+                      activeMaskRef.current = null;
                     }
                   }
+                  const activeMask = useBodyMaskRef.current ? activeMaskRef.current : null;
 
                   if (fullBodySpriteRef.current) {
                     fullBodyBoxRef.current = drawGarmentWarpedOnBody(
@@ -745,7 +749,7 @@ export function LiveFitExperience() {
         <canvas
           ref={canvasRef}
           className={cn(
-            "relative z-10 h-full w-full object-contain",
+            "relative z-10 h-full w-full object-cover",
             !cameraActive && "hidden"
           )}
         />
@@ -1041,7 +1045,7 @@ export function LiveFitExperience() {
                     className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 border border-burgundy bg-burgundy/90 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-bone hover:bg-burgundy disabled:opacity-50"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    {aiStatus === "PROCESSING" ? "AI FITTING..." : "GENERATE AI FIT"}
+                    {aiStatus === "PROCESSING" ? "AI FITTING..." : "AI PHOTO FIT"}
                   </button>
                   <button
                     type="button"
