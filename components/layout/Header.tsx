@@ -15,6 +15,7 @@ import { useUniverse } from "@/lib/universe-store";
 const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Shop", href: "/shop" },
+  { label: "50 Archive", href: "/catalogue" },
   { label: "Men", href: "/shop?gender=men" },
   { label: "Women", href: "/shop?gender=women" },
   { label: "New Arrivals", href: "/shop?filter=new" },

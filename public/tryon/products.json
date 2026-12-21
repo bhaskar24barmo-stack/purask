@@ -1,0 +1,957 @@
+{
+  "version": 1,
+  "brand": "PURASK",
+  "notice": "All 50 GLBs are procedural geometry blockouts, not production garment scans or skinned assets.",
+  "products": [
+    {
+      "id": "tee_classic",
+      "name": "Classic crew-neck T-shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/tee_classic.glb",
+      "baseColor": "#D9D9D9",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/tee_classic.jpg",
+      "cutoutImage": "/tryon/cutouts/tee_classic.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "tee_oversized",
+      "name": "Oversized drop-shoulder T-shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/tee_oversized.glb",
+      "baseColor": "#B9C8D8",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/tee_oversized.jpg",
+      "cutoutImage": "/tryon/cutouts/tee_oversized.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "tee_slim",
+      "name": "Slim-fit T-shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/tee_slim.glb",
+      "baseColor": "#E7D9C8",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/tee_slim.jpg",
+      "cutoutImage": "/tryon/cutouts/tee_slim.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "tee_boxy",
+      "name": "Boxy cropped T-shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/tee_boxy.glb",
+      "baseColor": "#C9B7D9",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/tee_boxy.jpg",
+      "cutoutImage": "/tryon/cutouts/tee_boxy.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "tee_longline",
+      "name": "Longline T-shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/tee_longline.glb",
+      "baseColor": "#B8CDBB",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/tee_longline.jpg",
+      "cutoutImage": "/tryon/cutouts/tee_longline.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "tee_vneck",
+      "name": "V-neck T-shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/tee_vneck.glb",
+      "baseColor": "#E2C7C7",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/tee_vneck.jpg",
+      "cutoutImage": "/tryon/cutouts/tee_vneck.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "tee_raglan",
+      "name": "Raglan-sleeve T-shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/tee_raglan.glb",
+      "baseColor": "#C6D2E1",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/tee_raglan.jpg",
+      "cutoutImage": "/tryon/cutouts/tee_raglan.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "tee_pocket",
+      "name": "Pocket T-shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/tee_pocket.glb",
+      "baseColor": "#D6C9A8",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/tee_pocket.jpg",
+      "cutoutImage": "/tryon/cutouts/tee_pocket.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "tee_striped",
+      "name": "Striped relaxed T-shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/tee_striped.glb",
+      "baseColor": "#BFC7CE",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/tee_striped.jpg",
+      "cutoutImage": "/tryon/cutouts/tee_striped.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "tee_heavyweight",
+      "name": "Heavyweight streetwear T-shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/tee_heavyweight.glb",
+      "baseColor": "#9FA8B2",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/tee_heavyweight.jpg",
+      "cutoutImage": "/tryon/cutouts/tee_heavyweight.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "polo_classic",
+      "name": "Classic polo shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/polo_classic.glb",
+      "baseColor": "#C7D8CE",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/polo_classic.jpg",
+      "cutoutImage": "/tryon/cutouts/polo_classic.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "polo_oversized",
+      "name": "Oversized polo",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/polo_oversized.glb",
+      "baseColor": "#D6C4A8",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/polo_oversized.jpg",
+      "cutoutImage": "/tryon/cutouts/polo_oversized.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "shirt_oxford",
+      "name": "Oxford button-down shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/shirt_oxford.glb",
+      "baseColor": "#C8D8E8",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/shirt_oxford.jpg",
+      "cutoutImage": "/tryon/cutouts/shirt_oxford.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "shirt_relaxed",
+      "name": "Relaxed open-collar shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/shirt_relaxed.glb",
+      "baseColor": "#E0D1B8",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/shirt_relaxed.jpg",
+      "cutoutImage": "/tryon/cutouts/shirt_relaxed.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "shirt_cuban",
+      "name": "Cuban-collar shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/shirt_cuban.glb",
+      "baseColor": "#D8C5D8",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/shirt_cuban.jpg",
+      "cutoutImage": "/tryon/cutouts/shirt_cuban.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "shirt_flannel",
+      "name": "Flannel long-sleeve shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/shirt_flannel.glb",
+      "baseColor": "#C98E86",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/shirt_flannel.jpg",
+      "cutoutImage": "/tryon/cutouts/shirt_flannel.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "shirt_cropped",
+      "name": "Cropped shirt",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/shirt_cropped.glb",
+      "baseColor": "#D9D0C2",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/shirt_cropped.jpg",
+      "cutoutImage": "/tryon/cutouts/shirt_cropped.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "tank_ribbed",
+      "name": "Ribbed tank top",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/tank_ribbed.glb",
+      "baseColor": "#B8C5B8",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/tank_ribbed.jpg",
+      "cutoutImage": "/tryon/cutouts/tank_ribbed.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "tank_sport",
+      "name": "Sport tank",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/tank_sport.glb",
+      "baseColor": "#B9C8D8",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/tank_sport.jpg",
+      "cutoutImage": "/tryon/cutouts/tank_sport.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "longsleeve_basic",
+      "name": "Basic long-sleeve top",
+      "category": "top",
+      "template": "tee",
+      "model": "/models/longsleeve_basic.glb",
+      "baseColor": "#C7C7D7",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/longsleeve_basic.jpg",
+      "cutoutImage": "/tryon/cutouts/longsleeve_basic.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "hoodie_classic",
+      "name": "Classic pullover hoodie",
+      "category": "outerwear",
+      "template": "hoodie",
+      "model": "/models/hoodie_classic.glb",
+      "baseColor": "#AEB8C7",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/hoodie_classic.jpg",
+      "cutoutImage": "/tryon/cutouts/hoodie_classic.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "hoodie_oversized",
+      "name": "Oversized drop-shoulder hoodie",
+      "category": "outerwear",
+      "template": "hoodie",
+      "model": "/models/hoodie_oversized.glb",
+      "baseColor": "#9CAFC2",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/hoodie_oversized.jpg",
+      "cutoutImage": "/tryon/cutouts/hoodie_oversized.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "hoodie_zip",
+      "name": "Zip-up hoodie",
+      "category": "outerwear",
+      "template": "hoodie",
+      "model": "/models/hoodie_zip.glb",
+      "baseColor": "#C2B5A8",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/hoodie_zip.jpg",
+      "cutoutImage": "/tryon/cutouts/hoodie_zip.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "hoodie_cropped",
+      "name": "Cropped hoodie",
+      "category": "outerwear",
+      "template": "hoodie",
+      "model": "/models/hoodie_cropped.glb",
+      "baseColor": "#D4B7C4",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/hoodie_cropped.jpg",
+      "cutoutImage": "/tryon/cutouts/hoodie_cropped.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "hoodie_sleeveless",
+      "name": "Sleeveless hoodie",
+      "category": "outerwear",
+      "template": "hoodie",
+      "model": "/models/hoodie_sleeveless.glb",
+      "baseColor": "#A9B9AE",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/hoodie_sleeveless.jpg",
+      "cutoutImage": "/tryon/cutouts/hoodie_sleeveless.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "sweatshirt_crew",
+      "name": "Crewneck sweatshirt",
+      "category": "outerwear",
+      "template": "dress",
+      "model": "/models/sweatshirt_crew.glb",
+      "baseColor": "#B7B7C9",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/sweatshirt_crew.jpg",
+      "cutoutImage": "/tryon/cutouts/sweatshirt_crew.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "sweatshirt_quarterzip",
+      "name": "Quarter-zip sweatshirt",
+      "category": "outerwear",
+      "template": "dress",
+      "model": "/models/sweatshirt_quarterzip.glb",
+      "baseColor": "#B8C9C0",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/sweatshirt_quarterzip.jpg",
+      "cutoutImage": "/tryon/cutouts/sweatshirt_quarterzip.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "jacket_bomber",
+      "name": "Bomber jacket",
+      "category": "outerwear",
+      "template": "dress",
+      "model": "/models/jacket_bomber.glb",
+      "baseColor": "#8F9A8C",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/jacket_bomber.jpg",
+      "cutoutImage": "/tryon/cutouts/jacket_bomber.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "jacket_denim",
+      "name": "Denim jacket",
+      "category": "outerwear",
+      "template": "dress",
+      "model": "/models/jacket_denim.glb",
+      "baseColor": "#8FA9C5",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/jacket_denim.jpg",
+      "cutoutImage": "/tryon/cutouts/jacket_denim.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "jacket_windbreaker",
+      "name": "Light windbreaker",
+      "category": "outerwear",
+      "template": "dress",
+      "model": "/models/jacket_windbreaker.glb",
+      "baseColor": "#C6B8A0",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/jacket_windbreaker.jpg",
+      "cutoutImage": "/tryon/cutouts/jacket_windbreaker.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "jeans_straight",
+      "name": "Straight-leg jeans",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/jeans_straight.glb",
+      "baseColor": "#8299B5",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/jeans_straight.jpg",
+      "cutoutImage": "/tryon/cutouts/jeans_straight.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "jeans_slim",
+      "name": "Slim jeans",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/jeans_slim.glb",
+      "baseColor": "#6F87A4",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/jeans_slim.jpg",
+      "cutoutImage": "/tryon/cutouts/jeans_slim.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "jeans_relaxed",
+      "name": "Relaxed jeans",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/jeans_relaxed.glb",
+      "baseColor": "#91A7BE",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/jeans_relaxed.jpg",
+      "cutoutImage": "/tryon/cutouts/jeans_relaxed.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "jeans_wide",
+      "name": "Wide-leg jeans",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/jeans_wide.glb",
+      "baseColor": "#A0B2C5",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/jeans_wide.jpg",
+      "cutoutImage": "/tryon/cutouts/jeans_wide.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "jeans_tapered",
+      "name": "Tapered jeans",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/jeans_tapered.glb",
+      "baseColor": "#748BA7",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/jeans_tapered.jpg",
+      "cutoutImage": "/tryon/cutouts/jeans_tapered.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "trousers_tailored",
+      "name": "Tailored trousers",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/trousers_tailored.glb",
+      "baseColor": "#A6A6A0",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/trousers_tailored.jpg",
+      "cutoutImage": "/tryon/cutouts/trousers_tailored.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "trousers_wide",
+      "name": "Wide-leg trousers",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/trousers_wide.glb",
+      "baseColor": "#B7AA98",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/trousers_wide.jpg",
+      "cutoutImage": "/tryon/cutouts/trousers_wide.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "cargo_pants",
+      "name": "Cargo pants",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/cargo_pants.glb",
+      "baseColor": "#9AA58E",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/cargo_pants.jpg",
+      "cutoutImage": "/tryon/cutouts/cargo_pants.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "joggers",
+      "name": "Jogger sweatpants",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/joggers.glb",
+      "baseColor": "#A6AEB7",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/joggers.jpg",
+      "cutoutImage": "/tryon/cutouts/joggers.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "shorts_casual",
+      "name": "Casual shorts",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/shorts_casual.glb",
+      "baseColor": "#B7A68E",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/shorts_casual.jpg",
+      "cutoutImage": "/tryon/cutouts/shorts_casual.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "shorts_cargo",
+      "name": "Cargo shorts",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/shorts_cargo.glb",
+      "baseColor": "#9DA58F",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/shorts_cargo.jpg",
+      "cutoutImage": "/tryon/cutouts/shorts_cargo.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "shorts_denim",
+      "name": "Denim shorts",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/shorts_denim.glb",
+      "baseColor": "#8BA2BC",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/shorts_denim.jpg",
+      "cutoutImage": "/tryon/cutouts/shorts_denim.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "skirt_midi",
+      "name": "Midi A-line skirt",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/skirt_midi.glb",
+      "baseColor": "#B9A7B6",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/skirt_midi.jpg",
+      "cutoutImage": "/tryon/cutouts/skirt_midi.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "skirt_mini",
+      "name": "Mini skirt",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/skirt_mini.glb",
+      "baseColor": "#C3B4A0",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/skirt_mini.jpg",
+      "cutoutImage": "/tryon/cutouts/skirt_mini.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "skirt_pleated",
+      "name": "Pleated skirt",
+      "category": "bottom",
+      "template": "jeans",
+      "model": "/models/skirt_pleated.glb",
+      "baseColor": "#AEB8C8",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/skirt_pleated.jpg",
+      "cutoutImage": "/tryon/cutouts/skirt_pleated.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "dress_tshirt",
+      "name": "T-shirt dress",
+      "category": "dress",
+      "template": "dress",
+      "model": "/models/dress_tshirt.glb",
+      "baseColor": "#B6C7B8",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/dress_tshirt.jpg",
+      "cutoutImage": "/tryon/cutouts/dress_tshirt.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "dress_wrap",
+      "name": "Wrap dress",
+      "category": "dress",
+      "template": "dress",
+      "model": "/models/dress_wrap.glb",
+      "baseColor": "#C9A9B0",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/dress_wrap.jpg",
+      "cutoutImage": "/tryon/cutouts/dress_wrap.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "dress_fitflare",
+      "name": "Fit-and-flare dress",
+      "category": "dress",
+      "template": "dress",
+      "model": "/models/dress_fitflare.glb",
+      "baseColor": "#B7B0C9",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/dress_fitflare.jpg",
+      "cutoutImage": "/tryon/cutouts/dress_fitflare.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "dress_shirt",
+      "name": "Shirt dress",
+      "category": "dress",
+      "template": "dress",
+      "model": "/models/dress_shirt.glb",
+      "baseColor": "#C5B69C",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/dress_shirt.jpg",
+      "cutoutImage": "/tryon/cutouts/dress_shirt.png",
+      "tryOnEnabled": false
+    },
+    {
+      "id": "dress_sweater",
+      "name": "Sweater dress",
+      "category": "dress",
+      "template": "dress",
+      "model": "/models/dress_sweater.glb",
+      "baseColor": "#AEB8B0",
+      "sizeScale": {
+        "S": 0.94,
+        "M": 1,
+        "L": 1.06,
+        "XL": 1.12
+      },
+      "status": "PROTOTYPE_BLOCKOUT_NOT_RIGGED",
+      "notes": "Parametric silhouette blockout. Replace/refine topology and skin weights before production try-on.",
+      "image": "/tryon/photos/dress_sweater.jpg",
+      "cutoutImage": "/tryon/cutouts/dress_sweater.png",
+      "tryOnEnabled": false
+    }
+  ]
+}
