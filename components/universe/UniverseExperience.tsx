@@ -8,7 +8,9 @@ import { UNIVERSE_ZONES } from "@/lib/catalog";
 import { useUniverse } from "@/lib/universe-store";
 import { WorldEnvironment } from "@/components/3d/WorldEnvironment";
 import { Zones3D } from "@/components/3d/Zones3D";
-import { CameraRig } from "@/components/3d/CameraRig";
+import { CameraJourney } from "@/components/experience/CameraJourney";
+import { CinematicTypography } from "@/components/experience/CinematicTypography";
+import { LoadingScreen } from "@/components/experience/LoadingScreen";
 import { OpeningPortal } from "./OpeningPortal";
 import { UniverseHUD } from "./UniverseHUD";
 import { ProductInspectorModal } from "./ProductInspectorModal";
@@ -167,7 +169,7 @@ export function UniverseExperience() {
         >
           <WorldEnvironment isMobile={isMobile} lowPower={lowPower} />
           <Zones3D onSelectProduct={setSelectedProduct} />
-          <CameraRig
+          <CameraJourney
             portalEntered={portalEntered}
             scrollProgress={scrollProgress}
             isMobile={isMobile}
@@ -175,14 +177,16 @@ export function UniverseExperience() {
         </Canvas>
       </div>
 
-      {/* Virtual Scroll Track driving camera travel across 6 zones */}
+      {/* Virtual Scroll Track driving Theatre.js camera journey across 5 stages */}
       <div
         ref={scrollTrackRef}
         aria-hidden="true"
         className="relative z-10 pointer-events-none h-[600svh]"
       />
 
+      <LoadingScreen />
       <OpeningPortal />
+      <CinematicTypography inStore={inStore} />
       <UniverseHUD inStore={inStore} onEnterStore={enterStore} />
 
       {/* SECTION C — MAIN STORE (10-section e-commerce storefront) */}

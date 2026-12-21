@@ -13,6 +13,8 @@
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@supabase/supabase-js": "^2.120.1",
+    "@theatre/core": "^0.7.2",
+    "@theatre/r3f": "^0.7.2",
     "@types/three": "^0.187.0",
     "agents": "^0.37.1",
     "ai": "^7.1.15",
