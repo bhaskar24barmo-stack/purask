@@ -135,13 +135,9 @@ export function extractBodyLandmarks(
   const pose = result.landmarks?.[0];
   if (!pose || pose.length < 29) return null;
 
-  const vis = [
-    pose[11].visibility ?? 0.5,
-    pose[12].visibility ?? 0.5,
-    pose[23].visibility ?? 0.4,
-    pose[24].visibility ?? 0.4,
-  ];
-  const confidence = vis.reduce((a, b) => a + b, 0) / vis.length;
+  const lsVis = pose[11].visibility ?? 0.6;
+  const rsVis = pose[12].visibility ?? 0.6;
+  const confidence = (lsVis + rsVis) * 0.5;
 
   return {
     nose: pose[0],

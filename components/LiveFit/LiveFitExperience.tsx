@@ -133,7 +133,7 @@ export function LiveFitExperience() {
   const [scaleAdjust, setScaleAdjust] = useState(1.0);
   const [poseEnabled, setPoseEnabled] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(false);
-  const [useBodyMask, setUseBodyMask] = useState(true);
+  const [useBodyMask, setUseBodyMask] = useState(false);
   const [debugOpen, setDebugOpen] = useState(false);
   const [renderMode, setRenderMode] = useState<"warp" | "3d">("warp");
   const [fitTransform, setFitTransform] = useState<SmoothedFitTransform>(createInitialFitState);
@@ -177,6 +177,7 @@ export function LiveFitExperience() {
   const landmarkerRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["landmarker"] | null>(null);
   const handLandmarkerRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["handLandmarker"] | null>(null);
   const segmenterRef = useRef<Awaited<ReturnType<typeof initBodyTracking>>["segmenter"] | null>(null);
+  const lastLandmarksRef = useRef<ReturnType<typeof extractBodyLandmarks>>(null);
   const lastHandsRef = useRef<NormalizedLandmark[][]>([]);
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeMaskRef = useRef<HTMLCanvasElement | null>(null);
@@ -356,164 +357,176 @@ export function LiveFitExperience() {
             if (poseEnabledRef.current && landmarker && now - lastTs >= inferMinInterval) {
               lastTs = now;
               inferCounter++;
-              const landmarks = extractBodyLandmarks(landmarker, video, now);
+              const detected = extractBodyLandmarks(landmarker, video, now);
 
-              if (landmarks && landmarks.confidence >= 0.35) {
+              if (detected && detected.confidence >= 0.3) {
+                lastLandmarksRef.current = detected;
                 setLowConfidence(false);
 
-                fitRef.current = computeSmoothedFit(
-                  fitRef.current,
-                  landmarks,
-                  mirrored,
-                  totalScale
-                );
-                if (renderModeRef.current === "3d") {
-                  setFitTransform(fitRef.current);
-                } else {
-                  // Run ImageSegmenter every 3rd pose frame on mobile to keep live FPS smooth
-                  const seg = segmenterRef.current;
-                  segFrameCountRef.current += 1;
-                  if (seg && useBodyMaskRef.current && segFrameCountRef.current % 3 === 1) {
-                    try {
-                      const segRes = seg.segmentForVideo(video, now);
-                      const mask = segRes.categoryMask;
-                      if (mask) {
-                        const mw = mask.width;
-                        const mh = mask.height;
-                        const mData = mask.getAsUint8Array();
-                        if (!maskCanvasRef.current) {
-                          maskCanvasRef.current = document.createElement("canvas");
-                        }
-                        const mc = maskCanvasRef.current;
-                        if (mc.width !== mw || mc.height !== mh) {
-                          mc.width = mw;
-                          mc.height = mh;
-                        }
-                        const mctx = mc.getContext("2d");
-                        if (mctx) {
-                          const imgData = mctx.createImageData(mw, mh);
-                          const out = imgData.data;
-                          for (let p = 0; p < mData.length; p++) {
-                            const isPerson = mData[p] > 0;
-                            const o = p * 4;
-                            out[o] = 255;
-                            out[o + 1] = 255;
-                            out[o + 2] = 255;
-                            out[o + 3] = isPerson ? 255 : 0;
-                          }
-                          mctx.putImageData(imgData, 0, 0);
-                          if (mirrored) {
-                            const flipped = document.createElement("canvas");
-                            flipped.width = mw;
-                            flipped.height = mh;
-                            const fctx = flipped.getContext("2d");
-                            if (fctx) {
-                              fctx.translate(mw, 0);
-                              fctx.scale(-1, 1);
-                              fctx.drawImage(mc, 0, 0);
-                              activeMaskRef.current = flipped;
-                            }
-                          } else {
-                            activeMaskRef.current = mc;
-                          }
-                        }
-                        mask.close();
-                      }
-                    } catch {
-                      activeMaskRef.current = null;
-                    }
-                  }
-                  const activeMask = useBodyMaskRef.current ? activeMaskRef.current : null;
+                // Run ImageSegmenter every 3rd pose frame on mobile
+                const seg = segmenterRef.current;
+                segFrameCountRef.current += 1;
+                if (seg && useBodyMaskRef.current && segFrameCountRef.current % 3 === 1) {
+                  try {
+                    const segRes = seg.segmentForVideo(video, now);
+                    const mask = segRes.categoryMask;
+                    if (mask) {
+                      const mw = mask.width;
+                      const mh = mask.height;
+                      const mData = mask.getAsUint8Array();
+                      // Auto-detect person class at shoulder midpoint so mask never inverts
+                      const chestX = Math.min(mw - 1, Math.max(0, Math.round(((detected.leftShoulder.x + detected.rightShoulder.x) * 0.5) * mw)));
+                      const chestY = Math.min(mh - 1, Math.max(0, Math.round(((detected.leftShoulder.y + detected.rightShoulder.y) * 0.5) * mh)));
+                      const personClass = mData[chestY * mw + chestX];
 
-                  if (fullBodySpriteRef.current) {
-                    fullBodyBoxRef.current = drawGarmentWarpedOnBody(
+                      if (!maskCanvasRef.current) {
+                        maskCanvasRef.current = document.createElement("canvas");
+                      }
+                      const mc = maskCanvasRef.current;
+                      if (mc.width !== mw || mc.height !== mh) {
+                        mc.width = mw;
+                        mc.height = mh;
+                      }
+                      const mctx = mc.getContext("2d");
+                      if (mctx) {
+                        const imgData = mctx.createImageData(mw, mh);
+                        const out = imgData.data;
+                        for (let p = 0; p < mData.length; p++) {
+                          const isPerson = mData[p] === personClass;
+                          const o = p * 4;
+                          out[o] = 255;
+                          out[o + 1] = 255;
+                          out[o + 2] = 255;
+                          out[o + 3] = isPerson ? 255 : 0;
+                        }
+                        mctx.putImageData(imgData, 0, 0);
+                        if (mirrored) {
+                          const flipped = document.createElement("canvas");
+                          flipped.width = mw;
+                          flipped.height = mh;
+                          const fctx = flipped.getContext("2d");
+                          if (fctx) {
+                            fctx.translate(mw, 0);
+                            fctx.scale(-1, 1);
+                            fctx.drawImage(mc, 0, 0);
+                            activeMaskRef.current = flipped;
+                          }
+                        } else {
+                          activeMaskRef.current = mc;
+                        }
+                      }
+                      mask.close();
+                    }
+                  } catch {
+                    activeMaskRef.current = null;
+                  }
+                }
+
+                // Run HandLandmarker every 2nd pose frame
+                const handLm = handLandmarkerRef.current;
+                if (handLm && segFrameCountRef.current % 2 === 1) {
+                  try {
+                    lastHandsRef.current = extractHandLandmarks(handLm, video, now);
+                  } catch {
+                    lastHandsRef.current = [];
+                  }
+                }
+              } else {
+                lastLandmarksRef.current = null;
+                setLowConfidence(true);
+              }
+            } else if (!poseEnabledRef.current) {
+              lastLandmarksRef.current = null;
+              setLowConfidence(false);
+            }
+
+            // Render garment on EVERY animation frame using the latest tracked landmarks
+            const landmarks = lastLandmarksRef.current;
+            if (poseEnabledRef.current && landmarks) {
+              fitRef.current = computeSmoothedFit(
+                fitRef.current,
+                landmarks,
+                mirrored,
+                totalScale
+              );
+              if (renderModeRef.current === "3d") {
+                setFitTransform(fitRef.current);
+              } else {
+                const activeMask = useBodyMaskRef.current ? activeMaskRef.current : null;
+
+                if (fullBodySpriteRef.current) {
+                  fullBodyBoxRef.current = drawGarmentWarpedOnBody(
+                    ctx,
+                    fullBodySpriteRef.current,
+                    landmarks,
+                    "full-body",
+                    canvas.width,
+                    canvas.height,
+                    mirrored,
+                    totalScale,
+                    fullBodyBoxRef.current,
+                    activeMask
+                  );
+                } else {
+                  if (lowerSpriteRef.current) {
+                    lowerBoxRef.current = drawGarmentWarpedOnBody(
                       ctx,
-                      fullBodySpriteRef.current,
+                      lowerSpriteRef.current,
                       landmarks,
-                      "full-body",
+                      "lower-body",
                       canvas.width,
                       canvas.height,
                       mirrored,
                       totalScale,
-                      fullBodyBoxRef.current,
+                      lowerBoxRef.current,
                       activeMask
                     );
-                  } else {
-                    if (lowerSpriteRef.current) {
-                      lowerBoxRef.current = drawGarmentWarpedOnBody(
-                        ctx,
-                        lowerSpriteRef.current,
-                        landmarks,
-                        "lower-body",
-                        canvas.width,
-                        canvas.height,
-                        mirrored,
-                        totalScale,
-                        lowerBoxRef.current,
-                        activeMask
-                      );
-                    }
-                    if (upperSpriteRef.current) {
-                      upperBoxRef.current = drawGarmentWarpedOnBody(
-                        ctx,
-                        upperSpriteRef.current,
-                        landmarks,
-                        "upper-body",
-                        canvas.width,
-                        canvas.height,
-                        mirrored,
-                        totalScale,
-                        upperBoxRef.current,
-                        activeMask
-                      );
-                    }
                   }
-
-                  // Run HandLandmarker every 2nd pose frame for Layer 4 hand/arm occlusion
-                  const handLm = handLandmarkerRef.current;
-                  if (handLm && segFrameCountRef.current % 2 === 1) {
-                    try {
-                      lastHandsRef.current = extractHandLandmarks(handLm, video, now);
-                    } catch {
-                      lastHandsRef.current = [];
-                    }
-                  }
-
-                  drawForegroundHandsAndArms(
-                    ctx,
-                    video,
-                    landmarks,
-                    lastHandsRef.current,
-                    canvas.width,
-                    canvas.height,
-                    mirrored,
-                    activeMask
-                  );
-
-                  if (showSkeletonRef.current) {
-                    drawBodySkeleton(ctx, landmarks, canvas.width, canvas.height, mirrored);
+                  if (upperSpriteRef.current) {
+                    upperBoxRef.current = drawGarmentWarpedOnBody(
+                      ctx,
+                      upperSpriteRef.current,
+                      landmarks,
+                      "upper-body",
+                      canvas.width,
+                      canvas.height,
+                      mirrored,
+                      totalScale,
+                      upperBoxRef.current,
+                      activeMask
+                    );
                   }
                 }
 
-                if (debugOpenRef.current) {
-                  setDebugTelemetry({
-                    confidence: Number(landmarks.confidence.toFixed(2)),
-                    ls: `${landmarks.leftShoulder.x.toFixed(2)},${landmarks.leftShoulder.y.toFixed(2)}`,
-                    rs: `${landmarks.rightShoulder.x.toFixed(2)},${landmarks.rightShoulder.y.toFixed(2)}`,
-                    lh: `${landmarks.leftHip.x.toFixed(2)},${landmarks.leftHip.y.toFixed(2)}`,
-                    rh: `${landmarks.rightHip.x.toFixed(2)},${landmarks.rightHip.y.toFixed(2)}`,
-                    anchor: upperBoxRef.current
-                      ? `${Math.round(upperBoxRef.current.topCx)},${Math.round(upperBoxRef.current.topCy)}`
-                      : "—",
-                    videoSize: `${video.videoWidth}x${video.videoHeight}`,
-                  });
+                drawForegroundHandsAndArms(
+                  ctx,
+                  video,
+                  landmarks,
+                  lastHandsRef.current,
+                  canvas.width,
+                  canvas.height,
+                  mirrored,
+                  activeMask
+                );
+
+                if (showSkeletonRef.current) {
+                  drawBodySkeleton(ctx, landmarks, canvas.width, canvas.height, mirrored);
                 }
-              } else {
-                // Hide garment overlay when confidence is low; never place over face
-                setLowConfidence(true);
               }
-            } else if (!poseEnabledRef.current) {
-              setLowConfidence(false);
+
+              if (debugOpenRef.current) {
+                setDebugTelemetry({
+                  confidence: Number(landmarks.confidence.toFixed(2)),
+                  ls: `${landmarks.leftShoulder.x.toFixed(2)},${landmarks.leftShoulder.y.toFixed(2)}`,
+                  rs: `${landmarks.rightShoulder.x.toFixed(2)},${landmarks.rightShoulder.y.toFixed(2)}`,
+                  lh: `${landmarks.leftHip.x.toFixed(2)},${landmarks.leftHip.y.toFixed(2)}`,
+                  rh: `${landmarks.rightHip.x.toFixed(2)},${landmarks.rightHip.y.toFixed(2)}`,
+                  anchor: upperBoxRef.current
+                    ? `${Math.round(upperBoxRef.current.topCx)},${Math.round(upperBoxRef.current.topCy)}`
+                    : "—",
+                  videoSize: `${video.videoWidth}x${video.videoHeight}`,
+                });
+              }
             }
 
             frameCounter++;
