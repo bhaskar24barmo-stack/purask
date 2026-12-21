@@ -83,6 +83,64 @@ export interface SmoothedBodyQuad {
 /**
  * Fallback centered draw before Pose landmarks lock in.
  */
+export function drawBodySkeleton(
+  ctx: CanvasRenderingContext2D,
+  landmarks: BodyLandmarks,
+  canvasW: number,
+  canvasH: number,
+  mirrored: boolean
+): void {
+  const mapX = (nx: number) => (mirrored ? 1 - nx : nx) * canvasW;
+  const mapY = (ny: number) => ny * canvasH;
+
+  const pairs: Array<[typeof landmarks.leftShoulder, typeof landmarks.rightShoulder]> = [
+    [landmarks.leftShoulder, landmarks.rightShoulder],
+    [landmarks.leftShoulder, landmarks.leftElbow],
+    [landmarks.leftElbow, landmarks.leftWrist],
+    [landmarks.rightShoulder, landmarks.rightElbow],
+    [landmarks.rightElbow, landmarks.rightWrist],
+    [landmarks.leftShoulder, landmarks.leftHip],
+    [landmarks.rightShoulder, landmarks.rightHip],
+    [landmarks.leftHip, landmarks.rightHip],
+    [landmarks.leftHip, landmarks.leftKnee],
+    [landmarks.leftKnee, landmarks.leftAnkle],
+    [landmarks.rightHip, landmarks.rightKnee],
+    [landmarks.rightKnee, landmarks.rightAnkle],
+  ];
+
+  ctx.save();
+  ctx.strokeStyle = "rgba(241, 240, 236, 0.82)";
+  ctx.lineWidth = 2.5;
+  for (const [a, b] of pairs) {
+    ctx.beginPath();
+    ctx.moveTo(mapX(a.x), mapY(a.y));
+    ctx.lineTo(mapX(b.x), mapY(b.y));
+    ctx.stroke();
+  }
+
+  const joints = [
+    landmarks.leftShoulder,
+    landmarks.rightShoulder,
+    landmarks.leftElbow,
+    landmarks.rightElbow,
+    landmarks.leftWrist,
+    landmarks.rightWrist,
+    landmarks.leftHip,
+    landmarks.rightHip,
+    landmarks.leftKnee,
+    landmarks.rightKnee,
+    landmarks.leftAnkle,
+    landmarks.rightAnkle,
+  ];
+  ctx.fillStyle = "#791e29";
+  for (const j of joints) {
+    ctx.beginPath();
+    ctx.arc(mapX(j.x), mapY(j.y), 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawGarmentCentered(
   ctx: CanvasRenderingContext2D,
   sprite: HTMLCanvasElement,
@@ -197,15 +255,15 @@ export function drawGarmentWarpedOnBody(
       ((lhY + rhY) * 0.5 - (lsY + rsY) * 0.5) * 1.18
     );
 
-    // Top edge sits just above shoulders for collar/hood drape
+    // Top edge sits cleanly at collar/shoulders so garment never covers the face
     targetTopCx = (lsX + rsX) * 0.5;
-    targetTopCy = (lsY + rsY) * 0.5 - shoulderSpan * 0.22;
-    targetTopW = shoulderSpan * 2.05 * scaleAdjust;
+    targetTopCy = (lsY + rsY) * 0.5 - shoulderSpan * 0.1;
+    targetTopW = shoulderSpan * 1.98 * scaleAdjust;
 
     // Bottom edge tapers to hip span below waist
     targetBotCx = (lhX + rhX) * 0.5;
-    targetBotCy = targetTopCy + torsoH * 1.18 * scaleAdjust;
-    targetBotW = Math.max(targetTopW * 0.82, hipSpan * 2.0 * scaleAdjust);
+    targetBotCy = targetTopCy + torsoH * 1.12 * scaleAdjust;
+    targetBotW = Math.max(targetTopW * 0.82, hipSpan * 1.95 * scaleAdjust);
 
     const dx = rsX - lsX;
     const dy = rsY - lsY;

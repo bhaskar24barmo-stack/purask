@@ -68,19 +68,21 @@ export function CinematicTypography({ inStore }: { inStore: boolean }) {
     <div
       aria-live="polite"
       className={cn(
-        "pointer-events-none fixed bottom-24 z-30 max-w-sm px-5 transition-all duration-500 sm:bottom-28 sm:max-w-md sm:px-8",
+        "pointer-events-none fixed bottom-20 z-30 max-w-xs px-4 transition-all duration-500 sm:bottom-28 sm:max-w-md sm:px-8",
         activeStage.align === "left" ? "left-0 text-left" : "right-0 text-right"
       )}
     >
-      <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-chrome">
-        {activeStage.eyebrow}
-      </p>
-      <h2 className="mt-1 font-[family-name:var(--font-condensed)] text-2xl font-bold uppercase tracking-[0.06em] text-bone sm:text-4xl">
-        {activeStage.headline}
-      </h2>
-      <p className="mt-1 text-[11px] leading-relaxed text-chrome/80 sm:text-xs">
-        {activeStage.subline}
-      </p>
+      <div className="border-l-2 border-chrome/60 bg-gradient-to-r from-obsidian/85 via-obsidian/55 to-transparent px-3.5 py-2.5 backdrop-blur-[2px]">
+        <p className="text-[9px] font-semibold uppercase tracking-[0.32em] text-chrome">
+          {activeStage.eyebrow}
+        </p>
+        <h2 className="mt-1 chrome-text font-[family-name:var(--font-condensed)] text-2xl font-bold uppercase leading-[0.96] tracking-[0.08em] sm:text-4xl">
+          {activeStage.headline}
+        </h2>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-bone/85 sm:text-xs">
+          {activeStage.subline}
+        </p>
+      </div>
     </div>
   );
 }

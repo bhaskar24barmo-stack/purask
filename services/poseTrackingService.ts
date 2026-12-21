@@ -30,12 +30,9 @@ let initPromise: Promise<{
   delegate: "GPU" | "CPU";
 }> | null = null;
 
-const WASM_URL =
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm";
-const POSE_MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
-const SEGMENTER_MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
+const WASM_URL = "/mediapipe/wasm";
+const POSE_MODEL_URL = "/mediapipe/models/pose_landmarker_lite.task";
+const SEGMENTER_MODEL_URL = "/mediapipe/models/selfie_segmenter.tflite";
 
 /**
  * Lazily loads MediaPipe PoseLandmarker (with automatic GPU -> CPU fallback)
@@ -56,46 +53,51 @@ export async function initBodyTracking(): Promise<{
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    const vision = await FilesetResolver.forVisionTasks(WASM_URL);
-    let delegate: "GPU" | "CPU" = "GPU";
-    let landmarker: PoseLandmarker;
-
     try {
-      landmarker = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: "GPU" },
-        runningMode: "VIDEO",
-        numPoses: 1,
-        minPoseDetectionConfidence: 0.45,
-        minPosePresenceConfidence: 0.45,
-        minTrackingConfidence: 0.45,
-      });
-    } catch {
-      delegate = "CPU";
-      landmarker = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: "CPU" },
-        runningMode: "VIDEO",
-        numPoses: 1,
-        minPoseDetectionConfidence: 0.45,
-        minPosePresenceConfidence: 0.45,
-        minTrackingConfidence: 0.45,
-      });
-    }
+      const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+      let delegate: "GPU" | "CPU" = "GPU";
+      let landmarker: PoseLandmarker;
 
-    let segmenter: ImageSegmenter | null = null;
-    try {
-      segmenter = await ImageSegmenter.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: SEGMENTER_MODEL_URL, delegate },
-        runningMode: "VIDEO",
-        outputCategoryMask: true,
-        outputConfidenceMasks: false,
-      });
-    } catch {
-      segmenter = null;
-    }
+      try {
+        landmarker = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: "GPU" },
+          runningMode: "VIDEO",
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.45,
+          minPosePresenceConfidence: 0.45,
+          minTrackingConfidence: 0.45,
+        });
+      } catch {
+        delegate = "CPU";
+        landmarker = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: "CPU" },
+          runningMode: "VIDEO",
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.45,
+          minPosePresenceConfidence: 0.45,
+          minTrackingConfidence: 0.45,
+        });
+      }
 
-    landmarkerInstance = landmarker;
-    segmenterInstance = segmenter;
-    return { landmarker, segmenter, delegate };
+      let segmenter: ImageSegmenter | null = null;
+      try {
+        segmenter = await ImageSegmenter.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: SEGMENTER_MODEL_URL, delegate },
+          runningMode: "VIDEO",
+          outputCategoryMask: true,
+          outputConfidenceMasks: false,
+        });
+      } catch {
+        segmenter = null;
+      }
+
+      landmarkerInstance = landmarker;
+      segmenterInstance = segmenter;
+      return { landmarker, segmenter, delegate };
+    } catch (err) {
+      initPromise = null;
+      throw err;
+    }
   })();
 
   return initPromise;

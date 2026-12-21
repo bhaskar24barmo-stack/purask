@@ -1,70 +1,167 @@
 import type { CameraErrorKind } from "@/types/live-fit";
 
+export type CameraPermissionState =
+  | "granted"
+  | "denied"
+  | "prompt"
+  | "unsupported"
+  | "unknown";
+
 export interface CameraCapabilityReport {
   supported: boolean;
   isSecureContext: boolean;
+  hasMediaDevices: boolean;
+  hasGetUserMedia: boolean;
   reason: string | null;
 }
 
 export function checkCameraCapabilities(): CameraCapabilityReport {
   if (typeof window === "undefined" || typeof navigator === "undefined") {
-    return { supported: false, isSecureContext: false, reason: "Browser environment required." };
+    return {
+      supported: false,
+      isSecureContext: false,
+      hasMediaDevices: false,
+      hasGetUserMedia: false,
+      reason: "Browser environment required.",
+    };
   }
 
-  const secure = window.isSecureContext || window.location.hostname === "localhost";
+  const secure =
+    window.isSecureContext ||
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1";
+
+  const hasMediaDevices = Boolean(navigator.mediaDevices);
+  const hasGetUserMedia = Boolean(navigator.mediaDevices?.getUserMedia);
+
   if (!secure) {
     return {
       supported: false,
       isSecureContext: false,
-      reason: "Camera access requires an HTTPS connection.",
+      hasMediaDevices,
+      hasGetUserMedia,
+      reason: "Camera access requires an HTTPS connection (or localhost).",
     };
   }
 
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+  if (!hasMediaDevices || !hasGetUserMedia) {
     return {
       supported: false,
       isSecureContext: true,
-      reason: "This browser does not support WebRTC getUserMedia camera access.",
+      hasMediaDevices,
+      hasGetUserMedia,
+      reason:
+        "This browser does not expose navigator.mediaDevices.getUserMedia.",
     };
   }
 
-  return { supported: true, isSecureContext: true, reason: null };
+  return {
+    supported: true,
+    isSecureContext: true,
+    hasMediaDevices,
+    hasGetUserMedia,
+    reason: null,
+  };
+}
+
+export async function queryCameraPermissionState(): Promise<CameraPermissionState> {
+  if (typeof navigator === "undefined") return "unsupported";
+  if (!navigator.mediaDevices?.getUserMedia) return "unsupported";
+  if (!navigator.permissions?.query) return "unknown";
+
+  try {
+    const status = await navigator.permissions.query({
+      name: "camera" as PermissionName,
+    });
+    if (
+      status.state === "granted" ||
+      status.state === "denied" ||
+      status.state === "prompt"
+    ) {
+      return status.state;
+    }
+    return "unknown";
+  } catch {
+    // Safari / iOS Safari does not always support permissions.query({ name: 'camera' })
+    return "unknown";
+  }
 }
 
 export function classifyCameraError(err: unknown): {
   kind: CameraErrorKind;
+  rawName: string;
   message: string;
 } {
-  const name = err instanceof DOMException ? err.name : "";
+  const rawName =
+    err instanceof DOMException
+      ? err.name
+      : err instanceof Error
+      ? err.name
+      : "UnknownError";
   const msg = err instanceof Error ? err.message : String(err ?? "");
-  const lower = `${name} ${msg}`.toLowerCase();
+  const lower = `${rawName} ${msg}`.toLowerCase();
 
-  if (lower.includes("notallowed") || lower.includes("permission") || lower.includes("denied")) {
+  if (
+    rawName === "NotAllowedError" ||
+    rawName === "PermissionDeniedError" ||
+    lower.includes("notallowed") ||
+    lower.includes("permission") ||
+    lower.includes("denied")
+  ) {
     return {
       kind: "PERMISSION_DENIED",
-      message: "Camera permission was denied. Allow camera access in browser settings or continue with the 3D/2D fallback.",
+      rawName,
+      message:
+        "NotAllowedError: Camera permission was denied. Enable camera access in browser site settings and retry.",
     };
   }
-  if (lower.includes("notfound") || lower.includes("devicesnotfound") || lower.includes("requested device not found")) {
+
+  if (
+    rawName === "NotFoundError" ||
+    rawName === "DevicesNotFoundError" ||
+    lower.includes("notfound") ||
+    lower.includes("requested device not found")
+  ) {
     return {
       kind: "NO_CAMERA",
-      message: "No camera hardware was detected on this device.",
+      rawName,
+      message:
+        "NotFoundError: No camera hardware was detected on this device.",
     };
   }
-  if (lower.includes("notreadable") || lower.includes("trackstart") || lower.includes("in use")) {
+
+  if (
+    rawName === "NotReadableError" ||
+    rawName === "TrackStartError" ||
+    lower.includes("notreadable") ||
+    lower.includes("in use") ||
+    lower.includes("could not start video source")
+  ) {
     return {
       kind: "IN_USE",
-      message: "Your camera is currently in use by another app or browser tab. Close it and retry.",
+      rawName,
+      message:
+        "NotReadableError: Camera is already in use by another app or tab, or failed to start.",
     };
   }
-  if (lower.includes("overconstrained") || lower.includes("notsupported") || lower.includes("security")) {
+
+  if (
+    rawName === "OverconstrainedError" ||
+    rawName === "SecurityError" ||
+    rawName === "NotSupportedError" ||
+    lower.includes("overconstrained") ||
+    lower.includes("security")
+  ) {
     return {
       kind: "UNSUPPORTED",
-      message: "Camera constraints or HTTPS security requirements are not met on this browser.",
+      rawName,
+      message: `${rawName}: Camera constraints or HTTPS security requirements are not supported by this device/browser.`,
     };
   }
+
   return {
     kind: "UNKNOWN",
-    message: msg || "Could not initialize camera stream.",
+    rawName,
+    message: msg ? `${rawName}: ${msg}` : `${rawName}: Could not initialize camera stream.`,
   };
 }

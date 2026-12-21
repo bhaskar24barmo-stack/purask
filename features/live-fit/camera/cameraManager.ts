@@ -7,10 +7,11 @@ export interface CameraStartResult {
   stream: MediaStream | null;
   error: string | null;
   errorKind?: CameraErrorKind;
+  rawErrorName?: string;
 }
 
 /**
- * Starts a local WebRTC camera stream with mobile-friendly resolution.
+ * Starts a local WebRTC camera stream with automatic constraint fallback.
  * Never uploads frames; caller must call stopCameraStream on exit/unmount.
  */
 export async function startCameraStream(
@@ -23,6 +24,7 @@ export async function startCameraStream(
       stream: null,
       error: cap.reason ?? "Camera unavailable.",
       errorKind: "UNSUPPORTED",
+      rawErrorName: cap.isSecureContext ? "NotSupportedError" : "SecurityError",
     };
   }
 
@@ -38,10 +40,31 @@ export async function startCameraStream(
     return { stream, error: null };
   } catch (err) {
     const classified = classifyCameraError(err);
+
+    // Retry with minimal constraints if OverconstrainedError occurs on mobile/legacy cams
+    if (classified.rawName === "OverconstrainedError") {
+      try {
+        const fallbackStream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+        return { stream: fallbackStream, error: null };
+      } catch (fallbackErr) {
+        const fbClassified = classifyCameraError(fallbackErr);
+        return {
+          stream: null,
+          error: fbClassified.message,
+          errorKind: fbClassified.kind,
+          rawErrorName: fbClassified.rawName,
+        };
+      }
+    }
+
     return {
       stream: null,
       error: classified.message,
       errorKind: classified.kind,
+      rawErrorName: classified.rawName,
     };
   }
 }

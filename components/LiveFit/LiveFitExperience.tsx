@@ -39,7 +39,7 @@ import {
   LOCAL_MEDIAPIPE_ADAPTER,
 } from "@/services/tryOnProvider";
 import {
-  drawGarmentCentered,
+  drawBodySkeleton,
   drawGarmentWarpedOnBody,
   loadTransparentGarmentSprite,
   type SmoothedBodyQuad,
@@ -125,23 +125,37 @@ export function LiveFitExperience() {
       : "M"
   );
   const [scaleAdjust, setScaleAdjust] = useState(1.0);
-  const [showSkeleton, setShowSkeleton] = useState(false);
+  const [poseEnabled, setPoseEnabled] = useState(true);
+  const [showSkeleton, setShowSkeleton] = useState(true);
   const [useBodyMask, setUseBodyMask] = useState(true);
+  const [debugOpen, setDebugOpen] = useState(false);
   const [renderMode, setRenderMode] = useState<"warp" | "3d">("warp");
   const [fitTransform, setFitTransform] = useState<SmoothedFitTransform>(createInitialFitState);
   const [sizeAssistOpen, setSizeAssistOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // Camera & MediaPipe state
+  // Independent Camera, Model, Pose, & Garment states
   const [consentGiven, setConsentGiven] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [facing, setFacing] = useState<CameraFacing>("user");
   const [canSwitchCamera, setCanSwitchCamera] = useState(false);
-  const [trackingLoading, setTrackingLoading] = useState(false);
+  const [modelStatus, setModelStatus] = useState<"IDLE" | "LOADING" | "READY" | "ERROR">("IDLE");
+  const [modelError, setModelError] = useState<string | null>(null);
+  const [garmentStatus, setGarmentStatus] = useState<"IDLE" | "READY" | "ERROR">("IDLE");
   const [delegateMode, setDelegateMode] = useState<"GPU" | "CPU">("GPU");
   const [fps, setFps] = useState(0);
+  const [inferFps, setInferFps] = useState(0);
   const [lowConfidence, setLowConfidence] = useState(false);
+  const [debugTelemetry, setDebugTelemetry] = useState({
+    confidence: 0,
+    ls: "—",
+    rs: "—",
+    lh: "—",
+    rh: "—",
+    anchor: "—",
+    videoSize: "—",
+  });
 
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -159,18 +173,22 @@ export function LiveFitExperience() {
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const scaleAdjustRef = useRef(scaleAdjust);
   const sizeRef = useRef(size);
+  const poseEnabledRef = useRef(poseEnabled);
   const showSkeletonRef = useRef(showSkeleton);
   const useBodyMaskRef = useRef(useBodyMask);
+  const debugOpenRef = useRef(debugOpen);
   const renderModeRef = useRef(renderMode);
   const fitRef = useRef<SmoothedFitTransform>(createInitialFitState());
 
   useEffect(() => {
     scaleAdjustRef.current = scaleAdjust;
     sizeRef.current = size;
+    poseEnabledRef.current = poseEnabled;
     showSkeletonRef.current = showSkeleton;
     useBodyMaskRef.current = useBodyMask;
+    debugOpenRef.current = debugOpen;
     renderModeRef.current = renderMode;
-  }, [scaleAdjust, size, showSkeleton, useBodyMask, renderMode]);
+  }, [scaleAdjust, size, poseEnabled, showSkeleton, useBodyMask, debugOpen, renderMode]);
 
   const activeColor = primaryProduct.colors[colorIdx] ?? primaryProduct.colors[0];
 
@@ -178,11 +196,16 @@ export function LiveFitExperience() {
   useEffect(() => {
     let cancelled = false;
     if (activeUpper) {
-      void loadTransparentGarmentSprite(activeUpper.images.front)
+      void loadTransparentGarmentSprite(activeUpper.tryOn?.tryOnImageUrl ?? activeUpper.images.front)
         .then((sprite) => {
-          if (!cancelled) upperSpriteRef.current = sprite;
+          if (!cancelled) {
+            upperSpriteRef.current = sprite;
+            setGarmentStatus("READY");
+          }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setGarmentStatus("ERROR");
+        });
     } else {
       upperSpriteRef.current = null;
     }
@@ -221,8 +244,36 @@ export function LiveFitExperience() {
     }
     stopCameraStream(streamRef.current);
     streamRef.current = null;
+    if (videoRef.current) {
+      videoRef.current.pause();
+      videoRef.current.srcObject = null;
+    }
     setCameraActive(false);
     setFps(0);
+  }, []);
+
+  const ensurePoseModelLoaded = useCallback(async () => {
+    if (landmarkerRef.current) {
+      setModelStatus("READY");
+      setModelError(null);
+      return;
+    }
+    setModelStatus("LOADING");
+    setModelError(null);
+    try {
+      const { landmarker, segmenter, delegate } = await initBodyTracking();
+      landmarkerRef.current = landmarker;
+      segmenterRef.current = segmenter;
+      setDelegateMode(delegate);
+      setModelStatus("READY");
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "MediaPipe Pose Landmarker failed to initialize.";
+      setModelStatus("ERROR");
+      setModelError(msg);
+    }
   }, []);
 
   const startLiveSession = useCallback(
@@ -230,19 +281,16 @@ export function LiveFitExperience() {
       stopAll();
       setConsentGiven(true);
       setCameraError(null);
-      setTrackingLoading(true);
-
-      const multi = await hasMultipleVideoInputs();
-      setCanSwitchCamera(multi);
 
       const { stream, error } = await startCameraStream(mode, lowPower || isMobile);
       if (!stream || error) {
         setCameraError(error ?? "Camera unavailable.");
-        setTrackingLoading(false);
         return;
       }
 
       streamRef.current = stream;
+      const multi = await hasMultipleVideoInputs();
+      setCanSwitchCamera(multi);
       const videoEl = videoRef.current;
       if (videoEl) {
         videoEl.srcObject = stream;
@@ -251,20 +299,21 @@ export function LiveFitExperience() {
             videoEl.removeEventListener("loadedmetadata", onReady);
             resolve();
           };
-          if (videoEl.readyState >= 1) {
+          if (videoEl.readyState >= 1 && videoEl.videoWidth > 0) {
             resolve();
           } else {
             videoEl.addEventListener("loadedmetadata", onReady);
-            window.setTimeout(resolve, 1500);
+            window.setTimeout(resolve, 2500);
           }
         });
         await videoEl.play().catch(() => {});
       }
       setCameraActive(true);
 
-      // Start render loop immediately so live camera + garment show even while MediaPipe loads
+      // Start render loop immediately so live camera renders cleanly
       let lastTs = -1;
       let frameCounter = 0;
+      let inferCounter = 0;
       let fpsTimer = performance.now();
 
       const renderLoop = () => {
@@ -292,14 +341,13 @@ export function LiveFitExperience() {
               (SIZE_SCALE_MAP[sizeRef.current] ?? 1.0) * scaleAdjustRef.current;
             const landmarker = landmarkerRef.current;
 
-            let tracked = false;
             const inferMinInterval = lowPower || isMobile ? 55 : 16;
-            if (landmarker && now - lastTs >= inferMinInterval) {
+            if (poseEnabledRef.current && landmarker && now - lastTs >= inferMinInterval) {
               lastTs = now;
+              inferCounter++;
               const landmarks = extractBodyLandmarks(landmarker, video, now);
 
               if (landmarks && landmarks.confidence >= 0.35) {
-                tracked = true;
                 setLowConfidence(false);
 
                 fitRef.current = computeSmoothedFit(
@@ -311,163 +359,135 @@ export function LiveFitExperience() {
                 if (renderModeRef.current === "3d") {
                   setFitTransform(fitRef.current);
                 } else {
-
-                // Optional MediaPipe ImageSegmenter person-silhouette mask
-                let activeMask: HTMLCanvasElement | null = null;
-                const seg = segmenterRef.current;
-                if (seg && useBodyMaskRef.current) {
-                  try {
-                    const segRes = seg.segmentForVideo(video, now);
-                    const mask = segRes.categoryMask;
-                    if (mask) {
-                      const mw = mask.width;
-                      const mh = mask.height;
-                      const mData = mask.getAsUint8Array();
-                      if (!maskCanvasRef.current) {
-                        maskCanvasRef.current = document.createElement("canvas");
-                      }
-                      const mc = maskCanvasRef.current;
-                      if (mc.width !== mw || mc.height !== mh) {
-                        mc.width = mw;
-                        mc.height = mh;
-                      }
-                      const mctx = mc.getContext("2d");
-                      if (mctx) {
-                        const imgData = mctx.createImageData(mw, mh);
-                        const out = imgData.data;
-                        for (let p = 0; p < mData.length; p++) {
-                          const isPerson = mData[p] > 0;
-                          const o = p * 4;
-                          out[o] = 255;
-                          out[o + 1] = 255;
-                          out[o + 2] = 255;
-                          out[o + 3] = isPerson ? 255 : 0;
+                  let activeMask: HTMLCanvasElement | null = null;
+                  const seg = segmenterRef.current;
+                  if (seg && useBodyMaskRef.current) {
+                    try {
+                      const segRes = seg.segmentForVideo(video, now);
+                      const mask = segRes.categoryMask;
+                      if (mask) {
+                        const mw = mask.width;
+                        const mh = mask.height;
+                        const mData = mask.getAsUint8Array();
+                        if (!maskCanvasRef.current) {
+                          maskCanvasRef.current = document.createElement("canvas");
                         }
-                        mctx.putImageData(imgData, 0, 0);
-                        if (mirrored) {
-                          const flipped = document.createElement("canvas");
-                          flipped.width = mw;
-                          flipped.height = mh;
-                          const fctx = flipped.getContext("2d");
-                          if (fctx) {
-                            fctx.translate(mw, 0);
-                            fctx.scale(-1, 1);
-                            fctx.drawImage(mc, 0, 0);
-                            activeMask = flipped;
+                        const mc = maskCanvasRef.current;
+                        if (mc.width !== mw || mc.height !== mh) {
+                          mc.width = mw;
+                          mc.height = mh;
+                        }
+                        const mctx = mc.getContext("2d");
+                        if (mctx) {
+                          const imgData = mctx.createImageData(mw, mh);
+                          const out = imgData.data;
+                          for (let p = 0; p < mData.length; p++) {
+                            const isPerson = mData[p] > 0;
+                            const o = p * 4;
+                            out[o] = 255;
+                            out[o + 1] = 255;
+                            out[o + 2] = 255;
+                            out[o + 3] = isPerson ? 255 : 0;
                           }
-                        } else {
-                          activeMask = mc;
+                          mctx.putImageData(imgData, 0, 0);
+                          if (mirrored) {
+                            const flipped = document.createElement("canvas");
+                            flipped.width = mw;
+                            flipped.height = mh;
+                            const fctx = flipped.getContext("2d");
+                            if (fctx) {
+                              fctx.translate(mw, 0);
+                              fctx.scale(-1, 1);
+                              fctx.drawImage(mc, 0, 0);
+                              activeMask = flipped;
+                            }
+                          } else {
+                            activeMask = mc;
+                          }
                         }
+                        mask.close();
                       }
-                      mask.close();
+                    } catch {
+                      activeMask = null;
                     }
-                  } catch {
-                    activeMask = null;
                   }
-                }
 
-                if (fullBodySpriteRef.current) {
-                  fullBodyBoxRef.current = drawGarmentWarpedOnBody(
-                    ctx,
-                    fullBodySpriteRef.current,
-                    landmarks,
-                    "full-body",
-                    canvas.width,
-                    canvas.height,
-                    mirrored,
-                    totalScale,
-                    fullBodyBoxRef.current,
-                    activeMask
-                  );
-                } else {
-                  if (lowerSpriteRef.current) {
-                    lowerBoxRef.current = drawGarmentWarpedOnBody(
+                  if (fullBodySpriteRef.current) {
+                    fullBodyBoxRef.current = drawGarmentWarpedOnBody(
                       ctx,
-                      lowerSpriteRef.current,
+                      fullBodySpriteRef.current,
                       landmarks,
-                      "lower-body",
+                      "full-body",
                       canvas.width,
                       canvas.height,
                       mirrored,
                       totalScale,
-                      lowerBoxRef.current,
+                      fullBodyBoxRef.current,
                       activeMask
                     );
+                  } else {
+                    if (lowerSpriteRef.current) {
+                      lowerBoxRef.current = drawGarmentWarpedOnBody(
+                        ctx,
+                        lowerSpriteRef.current,
+                        landmarks,
+                        "lower-body",
+                        canvas.width,
+                        canvas.height,
+                        mirrored,
+                        totalScale,
+                        lowerBoxRef.current,
+                        activeMask
+                      );
+                    }
+                    if (upperSpriteRef.current) {
+                      upperBoxRef.current = drawGarmentWarpedOnBody(
+                        ctx,
+                        upperSpriteRef.current,
+                        landmarks,
+                        "upper-body",
+                        canvas.width,
+                        canvas.height,
+                        mirrored,
+                        totalScale,
+                        upperBoxRef.current,
+                        activeMask
+                      );
+                    }
                   }
-                  if (upperSpriteRef.current) {
-                    upperBoxRef.current = drawGarmentWarpedOnBody(
-                      ctx,
-                      upperSpriteRef.current,
-                      landmarks,
-                      "upper-body",
-                      canvas.width,
-                      canvas.height,
-                      mirrored,
-                      totalScale,
-                      upperBoxRef.current,
-                      activeMask
-                    );
+
+                  if (showSkeletonRef.current) {
+                    drawBodySkeleton(ctx, landmarks, canvas.width, canvas.height, mirrored);
                   }
                 }
 
-                if (showSkeletonRef.current) {
-                  const mapX = (nx: number) =>
-                    (mirrored ? 1 - nx : nx) * canvas.width;
-                  const mapY = (ny: number) => ny * canvas.height;
-                  ctx.strokeStyle = "rgba(241, 240, 236, 0.7)";
-                  ctx.lineWidth = 2;
-                  ctx.beginPath();
-                  ctx.moveTo(mapX(landmarks.leftShoulder.x), mapY(landmarks.leftShoulder.y));
-                  ctx.lineTo(mapX(landmarks.rightShoulder.x), mapY(landmarks.rightShoulder.y));
-                  ctx.lineTo(mapX(landmarks.rightHip.x), mapY(landmarks.rightHip.y));
-                  ctx.lineTo(mapX(landmarks.leftHip.x), mapY(landmarks.leftHip.y));
-                  ctx.closePath();
-                    ctx.stroke();
-                  }
+                if (debugOpenRef.current) {
+                  setDebugTelemetry({
+                    confidence: Number(landmarks.confidence.toFixed(2)),
+                    ls: `${landmarks.leftShoulder.x.toFixed(2)},${landmarks.leftShoulder.y.toFixed(2)}`,
+                    rs: `${landmarks.rightShoulder.x.toFixed(2)},${landmarks.rightShoulder.y.toFixed(2)}`,
+                    lh: `${landmarks.leftHip.x.toFixed(2)},${landmarks.leftHip.y.toFixed(2)}`,
+                    rh: `${landmarks.rightHip.x.toFixed(2)},${landmarks.rightHip.y.toFixed(2)}`,
+                    anchor: upperBoxRef.current
+                      ? `${Math.round(upperBoxRef.current.topCx)},${Math.round(upperBoxRef.current.topCy)}`
+                      : "—",
+                    videoSize: `${video.videoWidth}x${video.videoHeight}`,
+                  });
                 }
-              }
-            }
-
-            // Always render selected garment (centered fallback if pose not locked yet)
-            if (!tracked && renderModeRef.current === "warp") {
-              setLowConfidence(Boolean(landmarker));
-              if (fullBodySpriteRef.current) {
-                drawGarmentCentered(
-                  ctx,
-                  fullBodySpriteRef.current,
-                  "full-body",
-                  canvas.width,
-                  canvas.height,
-                  totalScale
-                );
               } else {
-                if (lowerSpriteRef.current) {
-                  drawGarmentCentered(
-                    ctx,
-                    lowerSpriteRef.current,
-                    "lower-body",
-                    canvas.width,
-                    canvas.height,
-                    totalScale
-                  );
-                }
-                if (upperSpriteRef.current) {
-                  drawGarmentCentered(
-                    ctx,
-                    upperSpriteRef.current,
-                    "upper-body",
-                    canvas.width,
-                    canvas.height,
-                    totalScale
-                  );
-                }
+                // Hide garment overlay when confidence is low; never place over face
+                setLowConfidence(true);
               }
+            } else if (!poseEnabledRef.current) {
+              setLowConfidence(false);
             }
 
             frameCounter++;
             if (now - fpsTimer >= 1000) {
               setFps(frameCounter);
+              setInferFps(inferCounter);
               frameCounter = 0;
+              inferCounter = 0;
               fpsTimer = now;
             }
           }
@@ -477,29 +497,22 @@ export function LiveFitExperience() {
 
       rafRef.current = requestAnimationFrame(renderLoop);
 
-      try {
-        const { landmarker, segmenter, delegate } = await initBodyTracking();
-        landmarkerRef.current = landmarker;
-        segmenterRef.current = segmenter;
-        setDelegateMode(delegate);
-        setTrackingLoading(false);
-      } catch {
-        setTrackingLoading(false);
-        setCameraError(
-          "Pose tracking unavailable on this connection — showing live centered garment overlay."
-        );
+      if (poseEnabledRef.current) {
+        await ensurePoseModelLoaded();
       }
     },
-    [stopAll, lowPower, isMobile]
+    [stopAll, lowPower, isMobile, ensurePoseModelLoaded]
   );
 
   const tryOnStatus: TryOnStatus = cameraError
     ? "CAMERA_ERROR"
     : !cameraActive
     ? "READY"
-    : trackingLoading
+    : !poseEnabled
+    ? "READY"
+    : modelStatus === "LOADING"
     ? "INITIALIZING"
-    : lowConfidence
+    : modelStatus === "ERROR" || lowConfidence
     ? "TRACKING_LOST"
     : "TRACKING";
   const statusInfo = getTrackingStatusInfo(tryOnStatus);
@@ -563,9 +576,19 @@ export function LiveFitExperience() {
           {cameraActive && (
             <span className="hidden items-center gap-1.5 border border-industrial/40 px-2.5 py-1 text-[9px] uppercase tracking-[0.2em] text-chrome sm:inline-flex">
               <span className="h-2 w-2 rounded-full bg-burgundy animate-pulse" />
-              LOCAL · {delegateMode} · {fps} FPS
+              {delegateMode} · {fps} FPS
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setDebugOpen((d) => !d)}
+            className={cn(
+              "inline-flex h-10 cursor-pointer items-center border px-2.5 text-[9px] font-semibold uppercase tracking-[0.18em]",
+              debugOpen ? "border-bone bg-bone text-obsidian" : "border-industrial/35 text-chrome"
+            )}
+          >
+            DEBUG
+          </button>
           <button
             type="button"
             aria-label="Toggle fullscreen"
@@ -711,27 +734,56 @@ export function LiveFitExperience() {
           </div>
         )}
 
-        {trackingLoading && (
+        {modelStatus === "LOADING" && (
           <div className="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center">
             <span className="border border-chrome/40 bg-obsidian/90 px-4 py-2 text-[10px] uppercase tracking-[0.24em] text-bone">
-              LOADING MEDIAPIPE POSE TRACKING...
+              LOADING MEDIAPIPE POSE MODEL...
             </span>
           </div>
         )}
 
-        {cameraActive && lowConfidence && !trackingLoading && (
+        {modelStatus === "ERROR" && modelError && (
+          <div className="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center px-4">
+            <span className="border border-burgundy bg-obsidian/95 px-4 py-2 text-center text-[10px] uppercase tracking-[0.16em] text-bone">
+              POSE MODEL ERROR: {modelError}
+            </span>
+          </div>
+        )}
+
+        {cameraActive && !poseEnabled && (
+          <div className="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center px-4">
+            <span className="border border-industrial/50 bg-obsidian/90 px-4 py-2 text-center text-[10px] uppercase tracking-[0.2em] text-chrome">
+              POSE DETECTION DISABLED — ENABLE &quot;POSE&quot; BELOW
+            </span>
+          </div>
+        )}
+
+        {cameraActive && poseEnabled && lowConfidence && modelStatus === "READY" && (
           <div className="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center px-4">
             <span className="border border-burgundy/60 bg-obsidian/90 px-4 py-2 text-center text-[10px] uppercase tracking-[0.2em] text-bone">
-              STEP BACK SO YOUR SHOULDERS & TORSO ARE CLEARLY VISIBLE
+              STEP BACK SO YOUR SHOULDERS & HIPS ARE VISIBLE
             </span>
           </div>
         )}
 
         {cameraError && (
           <div className="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center px-4">
-            <span className="border border-industrial/50 bg-obsidian/90 px-4 py-2 text-center text-[10px] uppercase tracking-[0.18em] text-chrome">
+            <span className="border border-burgundy bg-obsidian/95 px-4 py-2 text-center text-[10px] uppercase tracking-[0.18em] text-bone">
               {cameraError}
             </span>
+          </div>
+        )}
+
+        {debugOpen && (
+          <div className="pointer-events-none absolute left-3 top-14 z-20 max-w-xs space-y-1 border border-chrome/40 bg-obsidian/90 p-3 text-[9px] uppercase tracking-[0.14em] text-chrome backdrop-blur-sm">
+            <p>CAMERA: <span className="text-bone">{cameraActive ? "ACTIVE" : cameraError ? "ERROR" : "IDLE"}</span> ({debugTelemetry.videoSize})</p>
+            <p>MODEL: <span className="text-bone">{modelStatus}</span> ({delegateMode})</p>
+            {modelError && <p className="text-burgundy-hover">ERR: {modelError}</p>}
+            <p>POSE: <span className="text-bone">{poseEnabled ? (lowConfidence ? "LOST" : "TRACKING") : "DISABLED"}</span> · CONF {debugTelemetry.confidence}</p>
+            <p>SHOULDERS: <span className="text-bone">L({debugTelemetry.ls}) R({debugTelemetry.rs})</span></p>
+            <p>HIPS: <span className="text-bone">L({debugTelemetry.lh}) R({debugTelemetry.rh})</span></p>
+            <p>GARMENT: <span className="text-bone">{garmentStatus}</span> · ANCHOR {debugTelemetry.anchor}</p>
+            <p>FPS: <span className="text-bone">RENDER {fps} / POSE {inferFps}</span></p>
           </div>
         )}
       </div>
@@ -862,10 +914,24 @@ export function LiveFitExperience() {
               <label className="flex items-center gap-1">
                 <input
                   type="checkbox"
+                  checked={poseEnabled}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setPoseEnabled(next);
+                    if (next && cameraActive && !landmarkerRef.current) {
+                      void ensurePoseModelLoaded();
+                    }
+                  }}
+                />
+                <span>POSE</span>
+              </label>
+              <label className="flex items-center gap-1">
+                <input
+                  type="checkbox"
                   checked={showSkeleton}
                   onChange={(e) => setShowSkeleton(e.target.checked)}
                 />
-                <span>POSE</span>
+                <span>SKELETON</span>
               </label>
             </div>
 
