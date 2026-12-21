@@ -153,6 +153,8 @@ export function LiveFitExperience() {
   const [fps, setFps] = useState(0);
   const [inferFps, setInferFps] = useState(0);
   const [lowConfidence, setLowConfidence] = useState(false);
+  const [poseLatencyMs, setPoseLatencyMs] = useState(0);
+  const [garmentMaskStatus, setGarmentMaskStatus] = useState<"SILHOUETTE" | "BODY_MASK">("SILHOUETTE");
   const [debugTelemetry, setDebugTelemetry] = useState({
     confidence: 0,
     ls: "—",
@@ -357,7 +359,12 @@ export function LiveFitExperience() {
             if (poseEnabledRef.current && landmarker && now - lastTs >= inferMinInterval) {
               lastTs = now;
               inferCounter++;
+              const t0 = performance.now();
               const detected = extractBodyLandmarks(landmarker, video, now);
+              if (debugOpenRef.current) {
+                setPoseLatencyMs(Math.round(performance.now() - t0));
+                setGarmentMaskStatus(useBodyMaskRef.current ? "BODY_MASK" : "SILHOUETTE");
+              }
 
               if (detected && detected.confidence >= 0.3) {
                 lastLandmarksRef.current = detected;
@@ -829,15 +836,58 @@ export function LiveFitExperience() {
         )}
 
         {debugOpen && (
-          <div className="pointer-events-none absolute left-3 top-14 z-20 max-w-xs space-y-1 border border-chrome/40 bg-obsidian/90 p-3 text-[9px] uppercase tracking-[0.14em] text-chrome backdrop-blur-sm">
+          <div className="pointer-events-auto absolute left-3 top-14 z-30 max-w-xs space-y-1.5 border border-chrome/40 bg-obsidian/92 p-3 text-[9px] uppercase tracking-[0.14em] text-chrome backdrop-blur-md">
+            <p className="font-bold text-bone">DIAGNOSTIC HUD</p>
             <p>CAMERA: <span className="text-bone">{cameraActive ? "ACTIVE" : cameraError ? "ERROR" : "IDLE"}</span> ({debugTelemetry.videoSize})</p>
-            <p>MODEL: <span className="text-bone">{modelStatus}</span> ({delegateMode})</p>
+            <p>MODEL: <span className="text-bone">{modelStatus}</span> ({delegateMode}) · {poseLatencyMs}ms</p>
             {modelError && <p className="text-burgundy-hover">ERR: {modelError}</p>}
             <p>POSE: <span className="text-bone">{poseEnabled ? (lowConfidence ? "LOST" : "TRACKING") : "DISABLED"}</span> · CONF {debugTelemetry.confidence}</p>
+            <p>OCCLUSION: <span className="text-bone">HEAD/NECK + HANDS/ARMS</span></p>
+            <p>GARMENT: <span className="text-bone">{garmentStatus}</span> · MASK: <span className="text-bone">{garmentMaskStatus}</span></p>
             <p>SHOULDERS: <span className="text-bone">L({debugTelemetry.ls}) R({debugTelemetry.rs})</span></p>
             <p>HIPS: <span className="text-bone">L({debugTelemetry.lh}) R({debugTelemetry.rh})</span></p>
-            <p>GARMENT: <span className="text-bone">{garmentStatus}</span> · ANCHOR {debugTelemetry.anchor}</p>
             <p>FPS: <span className="text-bone">RENDER {fps} / POSE {inferFps}</span></p>
+
+            {/* Developer Visualization Toggles moved cleanly into DEBUG */}
+            <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-industrial/30 pt-2">
+              <label className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={poseEnabled}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setPoseEnabled(next);
+                    if (next && cameraActive && !landmarkerRef.current) {
+                      void ensurePoseModelLoaded();
+                    }
+                  }}
+                />
+                <span>POSE</span>
+              </label>
+              <label className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={showSkeleton}
+                  onChange={(e) => setShowSkeleton(e.target.checked)}
+                />
+                <span>SKELETON</span>
+              </label>
+              <label className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={useBodyMask}
+                  onChange={(e) => setUseBodyMask(e.target.checked)}
+                />
+                <span>BODY MASK</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setRenderMode((m) => (m === "warp" ? "3d" : "warp"))}
+                className="cursor-pointer border border-chrome/40 px-1.5 py-0.5 text-[8px] font-semibold text-bone"
+              >
+                {renderMode === "warp" ? "MODE: 2D" : "MODE: 3D"}
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -938,8 +988,8 @@ export function LiveFitExperience() {
             </div>
 
             <div className="flex items-center gap-3 text-[9px] uppercase tracking-[0.16em] text-chrome">
-              <label className="flex items-center gap-1.5">
-                <span>SCALE</span>
+              <label className="flex items-center gap-1">
+                <span>FIT SCALE</span>
                 <input
                   type="range"
                   min={0.8}
@@ -949,43 +999,6 @@ export function LiveFitExperience() {
                   onChange={(e) => setScaleAdjust(Number(e.target.value))}
                   className="w-20 accent-bone"
                 />
-              </label>
-              <button
-                type="button"
-                onClick={() => setRenderMode((m) => (m === "warp" ? "3d" : "warp"))}
-                className="inline-flex h-8 cursor-pointer items-center border border-chrome/40 px-2.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-bone hover:border-bone"
-              >
-                {renderMode === "warp" ? "MODE: BODY-WARP" : "MODE: 3D MESH"}
-              </button>
-              <label className="flex items-center gap-1">
-                <input
-                  type="checkbox"
-                  checked={useBodyMask}
-                  onChange={(e) => setUseBodyMask(e.target.checked)}
-                />
-                <span>BODY FIT MASK</span>
-              </label>
-              <label className="flex items-center gap-1">
-                <input
-                  type="checkbox"
-                  checked={poseEnabled}
-                  onChange={(e) => {
-                    const next = e.target.checked;
-                    setPoseEnabled(next);
-                    if (next && cameraActive && !landmarkerRef.current) {
-                      void ensurePoseModelLoaded();
-                    }
-                  }}
-                />
-                <span>POSE</span>
-              </label>
-              <label className="flex items-center gap-1">
-                <input
-                  type="checkbox"
-                  checked={showSkeleton}
-                  onChange={(e) => setShowSkeleton(e.target.checked)}
-                />
-                <span>SKELETON</span>
               </label>
             </div>
 

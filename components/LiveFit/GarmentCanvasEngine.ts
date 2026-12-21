@@ -125,11 +125,15 @@ export function drawForegroundHandsAndArms(
   const mapX = (nx: number) => (mirrored ? 1 - nx : nx) * canvasW;
   const mapY = (ny: number) => ny * canvasH;
 
+  const shoulderMidX = (mapX(pose.leftShoulder.x) + mapX(pose.rightShoulder.x)) * 0.5;
+  const shoulderMidY = (mapY(pose.leftShoulder.y) + mapY(pose.rightShoulder.y)) * 0.5;
+  const shoulderSpan = Math.hypot(
+    mapX(pose.rightShoulder.x) - mapX(pose.leftShoulder.x),
+    mapY(pose.rightShoulder.y) - mapY(pose.leftShoulder.y)
+  );
   const shoulderMidZ = ((pose.leftShoulder.z ?? 0) + (pose.rightShoulder.z ?? 0)) * 0.5;
-  const leftArmInFront = (pose.leftWrist.z ?? 0) < shoulderMidZ - 0.03;
-  const rightArmInFront = (pose.rightWrist.z ?? 0) < shoulderMidZ - 0.03;
-
-  if (hands.length === 0 && !leftArmInFront && !rightArmInFront) return;
+  const leftArmInFront = (pose.leftWrist.z ?? 0) < shoulderMidZ + 0.02;
+  const rightArmInFront = (pose.rightWrist.z ?? 0) < shoulderMidZ + 0.02;
 
   const fgMask = document.createElement("canvas");
   fgMask.width = canvasW;
@@ -142,13 +146,23 @@ export function drawForegroundHandsAndArms(
   mctx.lineCap = "round";
   mctx.lineJoin = "round";
 
-  const shoulderSpan = Math.hypot(
-    mapX(pose.rightShoulder.x) - mapX(pose.leftShoulder.x),
-    mapY(pose.rightShoulder.y) - mapY(pose.leftShoulder.y)
-  );
+  // 1. Protect Head & Neck above collarbone so clothing always stays behind head/neck
+  const noseX = mapX(pose.nose.x);
+  const noseY = mapY(pose.nose.y);
+  const headR = Math.max(24, shoulderSpan * 0.34);
+  mctx.beginPath();
+  mctx.ellipse(noseX, noseY - headR * 0.1, headR * 0.85, headR * 1.15, 0, 0, Math.PI * 2);
+  mctx.fill();
+  // Neck bridge down to collarbone
+  mctx.lineWidth = headR * 0.85;
+  mctx.beginPath();
+  mctx.moveTo(noseX, noseY + headR * 0.4);
+  mctx.lineTo(shoulderMidX, shoulderMidY - shoulderSpan * 0.06);
+  mctx.stroke();
+
   const armWidth = Math.max(18, shoulderSpan * 0.2);
 
-  // Draw forearm capsules when wrists are in front of shoulders
+  // 2. Forearm capsules when wrists/arms are beside or in front of torso
   if (leftArmInFront) {
     mctx.lineWidth = armWidth;
     mctx.beginPath();
@@ -164,7 +178,7 @@ export function drawForegroundHandsAndArms(
     mctx.stroke();
   }
 
-  // Draw detected hand landmark hulls/capsules
+  // 3. HandLandmarker 21-point hand hulls
   for (const hand of hands) {
     if (hand.length < 21) continue;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -197,7 +211,7 @@ export function drawForegroundHandsAndArms(
     mctx.globalCompositeOperation = "source-over";
   }
 
-  // Composite real live camera pixels for foreground hands/arms over the garment
+  // Composite real live camera pixels for head, neck, arms, and hands over Layer 3 garment
   const fgLayer = document.createElement("canvas");
   fgLayer.width = canvasW;
   fgLayer.height = canvasH;
@@ -381,21 +395,23 @@ export function drawGarmentWarpedOnBody(
     const rhY = mapY(landmarks.rightHip.y);
 
     const shoulderSpan = Math.hypot(rsX - lsX, rsY - lsY);
+    const yawZ = (landmarks.rightShoulder.z ?? 0) - (landmarks.leftShoulder.z ?? 0);
+    const yawScale = Math.max(0.62, Math.min(1.0, Math.cos(yawZ * 2.2)));
     const hipSpan = Math.max(shoulderSpan * 0.72, Math.hypot(rhX - lhX, rhY - lhY));
     const torsoH = Math.max(
-      shoulderSpan * 1.25,
+      shoulderSpan * 1.28,
       ((lhY + rhY) * 0.5 - (lsY + rsY) * 0.5) * 1.18
     );
 
-    // Top edge sits cleanly at collar/shoulders so garment never covers the face
+    // Top edge sits cleanly at collar/shoulders with perspective yaw compression
     targetTopCx = (lsX + rsX) * 0.5;
-    targetTopCy = (lsY + rsY) * 0.5 - shoulderSpan * 0.1;
-    targetTopW = shoulderSpan * 1.98 * scaleAdjust;
+    targetTopCy = (lsY + rsY) * 0.5 - shoulderSpan * 0.08;
+    targetTopW = shoulderSpan * 1.95 * yawScale * scaleAdjust;
 
     // Bottom edge tapers to hip span below waist
     targetBotCx = (lhX + rhX) * 0.5;
     targetBotCy = targetTopCy + torsoH * 1.12 * scaleAdjust;
-    targetBotW = Math.max(targetTopW * 0.82, hipSpan * 1.95 * scaleAdjust);
+    targetBotW = Math.max(targetTopW * 0.82, hipSpan * 1.9 * yawScale * scaleAdjust);
 
     const dx = rsX - lsX;
     const dy = rsY - lsY;
@@ -432,6 +448,43 @@ export function drawGarmentWarpedOnBody(
     const totalH = Math.max(20, quad.botCy - quad.topCy);
     const stripDstH = totalH / STRIPS;
 
+    // Anatomic garment silhouette clip so upper-body assets never render as rectangular photos
+    if (region === "upper-body") {
+      targetCtx.save();
+      const hwTop = quad.topW * 0.5;
+      const hwBot = quad.botW * 0.5;
+      const neckR = hwTop * 0.24;
+      targetCtx.beginPath();
+      // Start left collar, curve down U-neck, then right collar
+      targetCtx.moveTo(quad.topCx - neckR, quad.topCy + totalH * 0.02);
+      targetCtx.quadraticCurveTo(
+        quad.topCx,
+        quad.topCy + totalH * 0.13,
+        quad.topCx + neckR,
+        quad.topCy + totalH * 0.02
+      );
+      // Right shoulder -> sleeve -> waist -> hem
+      targetCtx.lineTo(quad.topCx + hwTop * 0.82, quad.topCy + totalH * 0.06);
+      targetCtx.quadraticCurveTo(
+        quad.topCx + hwTop,
+        quad.topCy + totalH * 0.28,
+        quad.topCx + hwTop * 0.88,
+        quad.topCy + totalH * 0.44
+      );
+      targetCtx.lineTo(quad.botCx + hwBot * 0.78, quad.botCy);
+      targetCtx.lineTo(quad.botCx - hwBot * 0.78, quad.botCy);
+      // Left waist -> sleeve -> shoulder -> left collar
+      targetCtx.lineTo(quad.topCx - hwTop * 0.88, quad.topCy + totalH * 0.44);
+      targetCtx.quadraticCurveTo(
+        quad.topCx - hwTop,
+        quad.topCy + totalH * 0.28,
+        quad.topCx - hwTop * 0.82,
+        quad.topCy + totalH * 0.06
+      );
+      targetCtx.closePath();
+      targetCtx.clip();
+    }
+
     for (let i = 0; i < STRIPS; i++) {
       const t = i / (STRIPS - 1);
       const cx = quad.topCx + (quad.botCx - quad.topCx) * t;
@@ -462,6 +515,9 @@ export function drawGarmentWarpedOnBody(
       targetCtx.fillStyle = shade;
       targetCtx.fillRect(-w * 0.5, 0, w, stripDstH + 1.5);
 
+      targetCtx.restore();
+    }
+    if (region === "upper-body") {
       targetCtx.restore();
     }
   };
