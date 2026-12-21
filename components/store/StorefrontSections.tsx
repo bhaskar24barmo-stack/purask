@@ -13,6 +13,7 @@ import { SectionLabel } from "@/components/ui/SectionLabel";
 import { DemoBadge } from "@/components/ui/Badge";
 import { ProductCard } from "./ProductCard";
 import { Footer } from "@/components/layout/Footer";
+import { ShowcaseTimeline } from "@/components/effects/ShowcaseTimeline";
 
 const CATEGORY_IMAGES: Record<string, string> = {
   "Oversized T-shirts": IMAGE_REGISTRY.products.oversizedTee,
@@ -218,6 +219,7 @@ export function StorefrontSections() {
       </section>
 
       {/* 5. THE PURASK EDIT — Editorial Campaign */}
+      <ShowcaseTimeline />
       <section className="border-b border-industrial/20 py-16 sm:py-24">
         <Container>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

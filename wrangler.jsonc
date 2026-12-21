@@ -1,9 +1,17 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "purask",
+  "main": "worker/index.ts",
   "compatibility_date": "2025-04-01",
   "assets": {
     "directory": "./out",
+    "binding": "ASSETS",
     "not_found_handling": "404-page"
+  },
+  "otlp": {
+    "binding": "OTLP"
+  },
+  "ai": {
+    "binding": "AI"
   }
 }
