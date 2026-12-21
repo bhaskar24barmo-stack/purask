@@ -104,6 +104,13 @@ export const PROTOTYPE_PRODUCTS: PuraskProduct[] = [
       detail: IMAGE_REGISTRY.details.fleece,
       lifestyle: IMAGE_REGISTRY.products.hoodieCategory,
     },
+    tryOn: {
+      tryOnEnabled: true,
+      tryOnCategory: "upper_body",
+      tryOnMode: "image_2d",
+      tryOnImageUrl: "/assets/ar/hoodie-001.png",
+      tryOnAssetStatus: "ACTIVE",
+    },
   },
   {
     id: "chrome-stitch-tee",
@@ -132,6 +139,13 @@ export const PROTOTYPE_PRODUCTS: PuraskProduct[] = [
       detail: IMAGE_REGISTRY.details.starEmbroidery,
       lifestyle: IMAGE_REGISTRY.products.oversizedTee,
     },
+    tryOn: {
+      tryOnEnabled: true,
+      tryOnCategory: "upper_body",
+      tryOnMode: "image_2d",
+      tryOnImageUrl: "/assets/ar/tee-001.png",
+      tryOnAssetStatus: "ACTIVE",
+    },
   },
   {
     id: "obsidian-cargo-shell",
@@ -159,6 +173,13 @@ export const PROTOTYPE_PRODUCTS: PuraskProduct[] = [
       back: IMAGE_REGISTRY.campaigns.neonVoid,
       detail: IMAGE_REGISTRY.details.fleece,
       lifestyle: IMAGE_REGISTRY.campaigns.groupLook,
+    },
+    tryOn: {
+      tryOnEnabled: true,
+      tryOnCategory: "upper_body",
+      tryOnMode: "image_2d",
+      tryOnImageUrl: "/assets/ar/jacket-001.png",
+      tryOnAssetStatus: "ACTIVE",
     },
   },
   {

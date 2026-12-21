@@ -1,5 +1,6 @@
 import {
   FilesetResolver,
+  HandLandmarker,
   ImageSegmenter,
   PoseLandmarker,
   type NormalizedLandmark,
@@ -23,29 +24,34 @@ export interface BodyLandmarks {
 }
 
 let landmarkerInstance: PoseLandmarker | null = null;
+let handLandmarkerInstance: HandLandmarker | null = null;
 let segmenterInstance: ImageSegmenter | null = null;
 let initPromise: Promise<{
   landmarker: PoseLandmarker;
+  handLandmarker: HandLandmarker | null;
   segmenter: ImageSegmenter | null;
   delegate: "GPU" | "CPU";
 }> | null = null;
 
 const WASM_URL = "/mediapipe/wasm";
 const POSE_MODEL_URL = "/mediapipe/models/pose_landmarker_lite.task";
+const HAND_MODEL_URL = "/mediapipe/models/hand_landmarker.task";
 const SEGMENTER_MODEL_URL = "/mediapipe/models/selfie_segmenter.tflite";
 
 /**
- * Lazily loads MediaPipe PoseLandmarker (with automatic GPU -> CPU fallback)
- * and ImageSegmenter for local browser-only body segmentation.
+ * Lazily loads MediaPipe PoseLandmarker (with automatic GPU -> CPU fallback),
+ * HandLandmarker, and ImageSegmenter for local browser-only AR compositing.
  */
 export async function initBodyTracking(): Promise<{
   landmarker: PoseLandmarker;
+  handLandmarker: HandLandmarker | null;
   segmenter: ImageSegmenter | null;
   delegate: "GPU" | "CPU";
 }> {
   if (landmarkerInstance) {
     return {
       landmarker: landmarkerInstance,
+      handLandmarker: handLandmarkerInstance,
       segmenter: segmenterInstance,
       delegate: "GPU",
     };
@@ -91,9 +97,24 @@ export async function initBodyTracking(): Promise<{
         segmenter = null;
       }
 
+      let handLandmarker: HandLandmarker | null = null;
+      try {
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: HAND_MODEL_URL, delegate },
+          runningMode: "VIDEO",
+          numHands: 2,
+          minHandDetectionConfidence: 0.45,
+          minHandPresenceConfidence: 0.45,
+          minTrackingConfidence: 0.45,
+        });
+      } catch {
+        handLandmarker = null;
+      }
+
       landmarkerInstance = landmarker;
+      handLandmarkerInstance = handLandmarker;
       segmenterInstance = segmenter;
-      return { landmarker, segmenter, delegate };
+      return { landmarker, handLandmarker, segmenter, delegate };
     } catch (err) {
       initPromise = null;
       throw err;
@@ -138,4 +159,13 @@ export function extractBodyLandmarks(
     rightAnkle: pose[28],
     confidence,
   };
+}
+
+export function extractHandLandmarks(
+  handLandmarker: HandLandmarker,
+  video: HTMLVideoElement,
+  timestampMs: number
+): NormalizedLandmark[][] {
+  const result = handLandmarker.detectForVideo(video, timestampMs);
+  return result.landmarks ?? [];
 }

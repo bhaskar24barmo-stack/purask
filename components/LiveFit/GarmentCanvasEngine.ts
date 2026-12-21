@@ -1,3 +1,4 @@
+import type { NormalizedLandmark } from "@mediapipe/tasks-vision";
 import type { BodyLandmarks } from "@/services/poseTrackingService";
 import type { TryOnRegion } from "@/services/tryOnProvider";
 
@@ -37,49 +38,55 @@ export async function loadTransparentGarmentSprite(
     const w = canvas.width;
     const h = canvas.height;
 
-    // Edge-connected flood-fill backdrop removal so dark interior garment pixels are preserved
-    const bgR = px[0];
-    const bgG = px[1];
-    const bgB = px[2];
-    const visited = new Uint8Array(w * h);
-    const queue = new Int32Array(w * h);
-    let head = 0;
-    let tail = 0;
+    // If PNG already has native transparent corners, preserve it without re-keying
+    const hasNativeAlpha =
+      px[3] < 245 && px[((w - 1) * 4) + 3] < 245;
 
-    const pushIfBg = (x: number, y: number) => {
-      if (x < 0 || x >= w || y < 0 || y >= h) return;
-      const p = y * w + x;
-      if (visited[p]) return;
-      const i = p * 4;
-      const dr = px[i] - bgR;
-      const dg = px[i + 1] - bgG;
-      const db = px[i + 2] - bgB;
-      if (dr * dr + dg * dg + db * db < 38 * 38) {
-        visited[p] = 1;
-        queue[tail++] = p;
+    if (!hasNativeAlpha) {
+      // Edge-connected flood-fill backdrop removal so dark interior garment pixels are preserved
+      const bgR = px[0];
+      const bgG = px[1];
+      const bgB = px[2];
+      const visited = new Uint8Array(w * h);
+      const queue = new Int32Array(w * h);
+      let head = 0;
+      let tail = 0;
+
+      const pushIfBg = (x: number, y: number) => {
+        if (x < 0 || x >= w || y < 0 || y >= h) return;
+        const p = y * w + x;
+        if (visited[p]) return;
+        const i = p * 4;
+        const dr = px[i] - bgR;
+        const dg = px[i + 1] - bgG;
+        const db = px[i + 2] - bgB;
+        if (dr * dr + dg * dg + db * db < 38 * 38) {
+          visited[p] = 1;
+          queue[tail++] = p;
+        }
+      };
+
+      for (let x = 0; x < w; x++) {
+        pushIfBg(x, 0);
+        pushIfBg(x, h - 1);
       }
-    };
+      for (let y = 0; y < h; y++) {
+        pushIfBg(0, y);
+        pushIfBg(w - 1, y);
+      }
 
-    for (let x = 0; x < w; x++) {
-      pushIfBg(x, 0);
-      pushIfBg(x, h - 1);
+      while (head < tail) {
+        const p = queue[head++];
+        px[p * 4 + 3] = 0;
+        const x = p % w;
+        const y = (p - x) / w;
+        pushIfBg(x + 1, y);
+        pushIfBg(x - 1, y);
+        pushIfBg(x, y + 1);
+        pushIfBg(x, y - 1);
+      }
+      ctx.putImageData(data, 0, 0);
     }
-    for (let y = 0; y < h; y++) {
-      pushIfBg(0, y);
-      pushIfBg(w - 1, y);
-    }
-
-    while (head < tail) {
-      const p = queue[head++];
-      px[p * 4 + 3] = 0;
-      const x = p % w;
-      const y = (p - x) / w;
-      pushIfBg(x + 1, y);
-      pushIfBg(x - 1, y);
-      pushIfBg(x, y + 1);
-      pushIfBg(x, y - 1);
-    }
-    ctx.putImageData(data, 0, 0);
   } catch {
     // Keep intact if canvas cannot be read
   }
@@ -101,6 +108,113 @@ export interface SmoothedBodyQuad {
 /**
  * Fallback centered draw before Pose landmarks lock in.
  */
+/**
+ * Layer 4 Occlusion: Composites actual live camera pixels of raised/crossing hands
+ * and forearms in front of the virtual garment using MediaPipe HandLandmarker + Pose depth.
+ */
+export function drawForegroundHandsAndArms(
+  ctx: CanvasRenderingContext2D,
+  video: HTMLVideoElement,
+  pose: BodyLandmarks,
+  hands: NormalizedLandmark[][],
+  canvasW: number,
+  canvasH: number,
+  mirrored: boolean,
+  maskCanvas?: HTMLCanvasElement | null
+): void {
+  const mapX = (nx: number) => (mirrored ? 1 - nx : nx) * canvasW;
+  const mapY = (ny: number) => ny * canvasH;
+
+  const shoulderMidZ = ((pose.leftShoulder.z ?? 0) + (pose.rightShoulder.z ?? 0)) * 0.5;
+  const leftArmInFront = (pose.leftWrist.z ?? 0) < shoulderMidZ - 0.03;
+  const rightArmInFront = (pose.rightWrist.z ?? 0) < shoulderMidZ - 0.03;
+
+  if (hands.length === 0 && !leftArmInFront && !rightArmInFront) return;
+
+  const fgMask = document.createElement("canvas");
+  fgMask.width = canvasW;
+  fgMask.height = canvasH;
+  const mctx = fgMask.getContext("2d");
+  if (!mctx) return;
+
+  mctx.fillStyle = "#ffffff";
+  mctx.strokeStyle = "#ffffff";
+  mctx.lineCap = "round";
+  mctx.lineJoin = "round";
+
+  const shoulderSpan = Math.hypot(
+    mapX(pose.rightShoulder.x) - mapX(pose.leftShoulder.x),
+    mapY(pose.rightShoulder.y) - mapY(pose.leftShoulder.y)
+  );
+  const armWidth = Math.max(18, shoulderSpan * 0.2);
+
+  // Draw forearm capsules when wrists are in front of shoulders
+  if (leftArmInFront) {
+    mctx.lineWidth = armWidth;
+    mctx.beginPath();
+    mctx.moveTo(mapX(pose.leftElbow.x), mapY(pose.leftElbow.y));
+    mctx.lineTo(mapX(pose.leftWrist.x), mapY(pose.leftWrist.y));
+    mctx.stroke();
+  }
+  if (rightArmInFront) {
+    mctx.lineWidth = armWidth;
+    mctx.beginPath();
+    mctx.moveTo(mapX(pose.rightElbow.x), mapY(pose.rightElbow.y));
+    mctx.lineTo(mapX(pose.rightWrist.x), mapY(pose.rightWrist.y));
+    mctx.stroke();
+  }
+
+  // Draw detected hand landmark hulls/capsules
+  for (const hand of hands) {
+    if (hand.length < 21) continue;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const pt of hand) {
+      const px = mapX(pt.x);
+      const py = mapY(pt.y);
+      if (px < minX) minX = px;
+      if (py < minY) minY = py;
+      if (px > maxX) maxX = px;
+      if (py > maxY) maxY = py;
+    }
+    const pad = Math.max(12, Math.hypot(maxX - minX, maxY - minY) * 0.14);
+    mctx.beginPath();
+    mctx.ellipse(
+      (minX + maxX) * 0.5,
+      (minY + maxY) * 0.5,
+      (maxX - minX) * 0.5 + pad,
+      (maxY - minY) * 0.5 + pad,
+      0,
+      0,
+      Math.PI * 2
+    );
+    mctx.fill();
+  }
+
+  // Intersect with person segmentation mask if available so background never bleeds through
+  if (maskCanvas) {
+    mctx.globalCompositeOperation = "source-in";
+    mctx.drawImage(maskCanvas, 0, 0, canvasW, canvasH);
+    mctx.globalCompositeOperation = "source-over";
+  }
+
+  // Composite real live camera pixels for foreground hands/arms over the garment
+  const fgLayer = document.createElement("canvas");
+  fgLayer.width = canvasW;
+  fgLayer.height = canvasH;
+  const fctx = fgLayer.getContext("2d");
+  if (!fctx) return;
+
+  fctx.drawImage(fgMask, 0, 0);
+  fctx.globalCompositeOperation = "source-in";
+  if (mirrored) {
+    fctx.translate(canvasW, 0);
+    fctx.scale(-1, 1);
+  }
+  fctx.drawImage(video, 0, 0, canvasW, canvasH);
+
+  ctx.drawImage(fgLayer, 0, 0);
+}
+
 export function drawBodySkeleton(
   ctx: CanvasRenderingContext2D,
   landmarks: BodyLandmarks,
