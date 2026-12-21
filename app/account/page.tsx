@@ -183,7 +183,7 @@ export default function AccountPage() {
         </div>
 
         {/* Live Order Tracker & Addresses */}
-        <div id="orders" className="mb-12 grid grid-cols-1 gap-8 lg:grid-cols-2">
+        <div id="orders" className="mb-12 grid scroll-mt-24 grid-cols-1 gap-8 lg:grid-cols-2">
           <div className="space-y-4 border border-industrial/25 bg-graphite/35 p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-[family-name:var(--font-condensed)] text-2xl font-bold uppercase tracking-[0.06em]">
